@@ -1,5 +1,6 @@
 # DCNConect
-🔗https://gooey.ai/2/keyRb
+ ![CNC](cnc.png)
+ 🔗 https://gooey.ai/2/keyRb
 Herramienta multiplataforma para preparar y transportar programas CNC por RS-232 en una instalación Fadal autorizada. Esta edición está diseñada para Raspberry Pi/Linux y Windows con un flujo guiado de cinco pasos.
 
 > **Hardware real.** DCNConect no tiene modo simulación y no controla ejes, homing, spindle, offsets, herramientas, refrigerante, ciclo ni ejecución. El envío de bytes no prueba que el control haya almacenado el programa. Lee [`OPERACION_SEGURA.md`](OPERACION_SEGURA.md) antes de conectar hardware.
