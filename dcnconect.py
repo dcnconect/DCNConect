@@ -8,6 +8,7 @@ verificado sin comparar un archivo de lectura posterior.
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -100,6 +101,20 @@ AMBER = "#f59e0b"
 RED = "#b91c1c"
 
 
+def parse_memory_limit_kb(value):
+    """Devuelve el límite informado en bytes; un límite informado debe ser finito y positivo."""
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        memory_kb = float(text)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Introduce la memoria disponible en KB usando un número finito y positivo.") from exc
+    if not math.isfinite(memory_kb) or memory_kb <= 0:
+        raise ValueError("La memoria disponible debe ser un número finito mayor que cero.")
+    return memory_kb * 1024
+
+
 def sha256_file(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -182,6 +197,7 @@ class App:
         self.root.geometry(f"{width}x{height}+{max(0, (screen_width - width) // 2)}+{max(0, (screen_height - height) // 2)}")
         self.root.attributes("-fullscreen", False)
         self.root.configure(bg=BG)
+        self.root.option_add("*Font", ("Segoe UI", 13))
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.bind("<F11>", self.toggle_fullscreen)
         FOLDERS.mkdir(parents=True, exist_ok=True)
@@ -275,14 +291,14 @@ class App:
         tools_row_1.pack(fill="x")
         tools_row_2 = tk.Frame(tools, bg=PANEL)
         tools_row_2.pack(fill="x", pady=(7, 0))
-        tk.Button(tools_row_1, text="AYUDA", command=self.show_tips, bg="#243247", fg=TEXT, activebackground="#334155", activeforeground=TEXT, font=("Segoe UI", 12, "bold"), bd=0, padx=16, pady=9, cursor="hand2").pack(side="left", padx=(0, 6))
-        tk.Button(tools_row_1, text="MANUAL RS-232", command=self.show_connection_manual, bg="#0e7490", fg=TEXT, activebackground="#0891b2", activeforeground=TEXT, font=("Segoe UI", 12, "bold"), bd=0, padx=16, pady=9, cursor="hand2").pack(side="left", padx=6)
-        tk.Button(tools_row_1, text="MANUAL PDF", command=self.show_manual_pdf, bg="#155e75", fg=TEXT, activebackground="#0e7490", activeforeground=TEXT, font=("Segoe UI", 12, "bold"), bd=0, padx=16, pady=9, cursor="hand2").pack(side="left", padx=6)
-        tk.Button(tools_row_2, text="REINICIAR", command=self.reset_flow, bg="#334155", fg=TEXT, activebackground="#475569", activeforeground=TEXT, font=("Segoe UI", 12, "bold"), bd=0, padx=16, pady=9, cursor="hand2").pack(side="left", padx=(0, 6))
-        tk.Button(tools_row_2, text="SALIR", command=self.close, bg="#991b1b", fg=TEXT, activebackground="#b91c1c", activeforeground=TEXT, font=("Segoe UI", 12, "bold"), bd=0, padx=16, pady=9, cursor="hand2").pack(side="left", padx=6)
+        tk.Button(tools_row_1, text="AYUDA", command=self.show_tips, bg="#243247", fg=TEXT, activebackground="#334155", activeforeground=TEXT, font=("Segoe UI", 14, "bold"), bd=0, padx=18, pady=10, cursor="hand2").pack(side="left", padx=(0, 6))
+        tk.Button(tools_row_1, text="MANUAL RS-232", command=self.show_connection_manual, bg="#0e7490", fg=TEXT, activebackground="#0891b2", activeforeground=TEXT, font=("Segoe UI", 14, "bold"), bd=0, padx=18, pady=10, cursor="hand2").pack(side="left", padx=6)
+        tk.Button(tools_row_1, text="MANUAL PDF", command=self.show_manual_pdf, bg="#155e75", fg=TEXT, activebackground="#0e7490", activeforeground=TEXT, font=("Segoe UI", 14, "bold"), bd=0, padx=18, pady=10, cursor="hand2").pack(side="left", padx=6)
+        tk.Button(tools_row_2, text="REINICIAR", command=self.reset_flow, bg="#334155", fg=TEXT, activebackground="#475569", activeforeground=TEXT, font=("Segoe UI", 14, "bold"), bd=0, padx=18, pady=10, cursor="hand2").pack(side="left", padx=(0, 6))
+        tk.Button(tools_row_2, text="SALIR", command=self.close, bg="#991b1b", fg=TEXT, activebackground="#b91c1c", activeforeground=TEXT, font=("Segoe UI", 14, "bold"), bd=0, padx=18, pady=10, cursor="hand2").pack(side="left", padx=6)
         self.test_comm_btn = GuidedButton(tools_row_2, text="PROBAR CANAL SERIAL", command=self.test_communication, bg="#6d28d9", fg=TEXT, activebackground="#7c3aed", font=("Segoe UI", 13, "bold"), padx=17, pady=10)
         self.test_comm_btn.pack(side="left", padx=(12, 7))
-        self.connection_label = tk.Label(tools_row_2, text="SIN PRUEBA", font=("Segoe UI", 12, "bold"), fg="#fef3c7", bg="#78350f", padx=14, pady=9)
+        self.connection_label = tk.Label(tools_row_2, text="SIN PRUEBA", font=("Segoe UI", 13, "bold"), fg="#fef3c7", bg="#78350f", padx=14, pady=9)
         self.connection_label.pack(side="left", padx=(3, 0))
 
         safety = tk.Frame(self.root, bg="#3d2b11", padx=16, pady=10)
@@ -322,7 +338,7 @@ class App:
         self.build_review()
         self.build_send()
         self.build_verify()
-        self.footer = tk.Label(self.root, text="El transporte no equivale a recepción: verifica con una lectura posterior.", fg=MUTED, bg=BG, font=("Segoe UI", 11), pady=8)
+        self.footer = tk.Label(self.root, text="El transporte no equivale a recepción: verifica con una lectura posterior.", fg=MUTED, bg=BG, font=("Segoe UI", 13), pady=10)
         self.footer.pack(fill="x")
 
         style = ttk.Style(self.root)
@@ -332,7 +348,7 @@ class App:
             pass
         style.configure("TButton", font=("Segoe UI", 14, "bold"), padding=(10, 7), background="#243247", foreground=TEXT)
         style.map("TButton", background=[("active", "#334155")], foreground=[("disabled", "#8793a4")])
-        style.configure("TCombobox", font=("Segoe UI", 12), padding=7, fieldbackground="#1c2a3e", background="#1c2a3e", foreground=TEXT, arrowcolor=TEXT)
+        style.configure("TCombobox", font=("Segoe UI", 13), padding=8, fieldbackground="#1c2a3e", background="#1c2a3e", foreground=TEXT, arrowcolor=TEXT)
         style.map("TCombobox", fieldbackground=[("readonly", "#1c2a3e")], foreground=[("readonly", TEXT)])
         style.configure("DCNC.Horizontal.TProgressbar", troughcolor="#243247", background=CYAN, bordercolor="#243247", lightcolor=CYAN, darkcolor=CYAN, thickness=20)
 
@@ -544,7 +560,7 @@ class App:
         window.configure(bg=PANEL)
         tk.Label(window, text="Manual de conexión y comunicación serial", font=("Segoe UI", 19, "bold"), fg=CYAN, bg=PANEL).pack(anchor="w", padx=18, pady=(16, 4))
         tk.Label(window, text="Referencia solamente. No selecciones este manual como programa CNC para transmitir.", font=("Segoe UI", 13, "bold"), fg="#fde68a", bg=PANEL).pack(anchor="w", padx=18, pady=(0, 10))
-        view = ScrolledText(window, bg="#0b1220", fg="#e2e8f0", insertbackground=TEXT, font=("Consolas", 12), wrap="none")
+        view = ScrolledText(window, bg="#0b1220", fg="#e2e8f0", insertbackground=TEXT, font=("Consolas", 13), wrap="none")
         view.pack(fill="both", expand=True, padx=18, pady=(0, 12))
         view.insert("1.0", manual.read_text(encoding="utf-8", errors="replace"))
         view.configure(state="disabled")
@@ -556,7 +572,12 @@ class App:
             messagebox.showerror("Manual PDF no encontrado", f"No se encontró:\n{pdf}")
             return
         try:
-            subprocess.Popen(["xdg-open", str(pdf)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if sys.platform.startswith("win"):
+                os.startfile(str(pdf))
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(pdf)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                subprocess.Popen(["xdg-open", str(pdf)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception as exc:
             messagebox.showerror("No se pudo abrir el PDF", str(exc))
 
@@ -565,7 +586,7 @@ class App:
 
     def title(self, parent, text, help_text):
         tk.Label(parent, text=text, font=("Segoe UI", 24, "bold"), fg=TEXT, bg=PANEL).pack(anchor="w")
-        tk.Label(parent, text=help_text, font=("Segoe UI", 11), fg=MUTED, bg=PANEL, wraplength=880, justify="left").pack(anchor="w", pady=(8, 18))
+        tk.Label(parent, text=help_text, font=("Segoe UI", 13), fg=MUTED, bg=PANEL, wraplength=880, justify="left").pack(anchor="w", pady=(8, 18))
 
     def build_mode(self):
         self.p_mode = self.panel(self.content)
@@ -594,16 +615,16 @@ class App:
     def build_review(self):
         self.p_review = self.panel(self.content)
         self.title(self.p_review, "Paso 3 · Revisión local real", "Aquí DCNConect lee el archivo seleccionado en la Raspberry Pi, calcula su identidad y valida el formato antes de permitir avanzar. Todavía no hay comunicación con la Fadal.")
-        self.review = ScrolledText(self.p_review, height=15, bg="#0b1220", fg="#bbf7d0", insertbackground=TEXT, font=("Consolas", 12), state="disabled")
+        self.review = ScrolledText(self.p_review, height=15, bg="#0b1220", fg="#bbf7d0", insertbackground=TEXT, font=("Consolas", 13), state="disabled")
         self.review.pack(fill="both", expand=True)
         self.review_validation = tk.Label(self.p_review, text="Esperando archivo…", fg="#fde68a", bg=PANEL, font=("Segoe UI", 14, "bold"), anchor="w", justify="left", wraplength=900)
         self.review_validation.pack(fill="x", pady=(12, 0))
-        self.review_diagnostics = ScrolledText(self.p_review, height=5, bg="#0b1220", fg="#fecaca", insertbackground=TEXT, font=("Consolas", 12), state="disabled", wrap="word")
+        self.review_diagnostics = ScrolledText(self.p_review, height=5, bg="#0b1220", fg="#fecaca", insertbackground=TEXT, font=("Consolas", 13), state="disabled", wrap="word")
         self.review_diagnostics.pack(fill="x", pady=(8, 0))
         row = tk.Frame(self.p_review, bg=PANEL)
         row.pack(fill="x", pady=(14, 0))
         GuidedButton(row, text="← VOLVER A ARCHIVO", command=lambda: self.show_phase(2), bg="#475569", fg=TEXT, font=("Segoe UI", 14, "bold"), padx=14, pady=10).pack(side="left")
-        self.review_hash = tk.Label(row, text="Hash: —", fg=MUTED, bg=PANEL, font=("Consolas", 12), anchor="w")
+        self.review_hash = tk.Label(row, text="Hash: —", fg=MUTED, bg=PANEL, font=("Consolas", 13), anchor="w")
         self.review_hash.pack(side="left", fill="x", expand=True)
         self.next_review = GuidedButton(row, text="CONTINUAR A ENVÍO →", command=lambda: self.show_phase(4), bg=BLUE, fg=TEXT, font=("Segoe UI", 18, "bold"), padx=22, pady=15, state="disabled")
         self.next_review.pack(side="right")
@@ -617,23 +638,23 @@ class App:
         self.port_combo = ttk.Combobox(config, textvariable=self.port, width=22, state="readonly")
         self.port_combo.pack(side="left", padx=8)
         self.port_combo.bind("<<ComboboxSelected>>", self.port_changed)
-        tk.Button(config, text="Actualizar", command=self.refresh_ports).pack(side="left")
+        tk.Button(config, text="Actualizar", command=self.refresh_ports, bg="#243247", fg=TEXT, activebackground="#334155", activeforeground=TEXT, font=("Segoe UI", 13, "bold"), bd=0, padx=12, pady=7, cursor="hand2").pack(side="left")
         tk.Label(config, text="Baudios:", fg=MUTED, bg=PANEL).pack(side="left", padx=(24, 4))
         ttk.Combobox(config, textvariable=self.baud, values=BAUDS, width=10, state="readonly").pack(side="left")
         tk.Label(config, text="Perfil:", fg=MUTED, bg=PANEL).pack(side="left", padx=(24, 4))
         self.protocol_combo = ttk.Combobox(config, textvariable=self.protocol, values=tuple(SERIAL_PROFILES), width=30, state="readonly")
         self.protocol_combo.pack(side="left", padx=4)
         self.protocol_combo.bind("<<ComboboxSelected>>", lambda _event: self.update_serial_profile())
-        self.serial_profile_label = tk.Label(self.p_send, text="", fg=CYAN, bg=PANEL, font=("Segoe UI", 11, "bold"), anchor="w")
+        self.serial_profile_label = tk.Label(self.p_send, text="", fg=CYAN, bg=PANEL, font=("Segoe UI", 13, "bold"), anchor="w")
         self.serial_profile_label.pack(fill="x", pady=(0, 8))
         tuning = tk.Frame(self.p_send, bg=PANEL)
         tuning.pack(fill="x", pady=(2, 6))
-        tk.Label(tuning, text="Retardo por bloque (ms):", fg=MUTED, bg=PANEL, font=("Segoe UI", 11, "bold")).pack(side="left")
+        tk.Label(tuning, text="Retardo por bloque (ms):", fg=MUTED, bg=PANEL, font=("Segoe UI", 13, "bold")).pack(side="left")
         delay_combo = ttk.Combobox(tuning, textvariable=self.line_delay_ms, values=(35, 50, 75, 100), width=8, state="readonly")
         delay_combo.pack(side="left", padx=(8, 18))
         delay_combo.bind("<<ComboboxSelected>>", lambda _event: self.update_large_file_hint())
-        tk.Label(tuning, text="Memoria CNC disponible (KB):", fg=MUTED, bg=PANEL, font=("Segoe UI", 11, "bold")).pack(side="left")
-        memory_entry = tk.Entry(tuning, textvariable=self.memory_kb, width=10, bg="#0b1220", fg=TEXT, insertbackground=TEXT, font=("Consolas", 12))
+        tk.Label(tuning, text="Memoria CNC disponible (KB):", fg=MUTED, bg=PANEL, font=("Segoe UI", 13, "bold")).pack(side="left")
+        memory_entry = tk.Entry(tuning, textvariable=self.memory_kb, width=10, bg="#0b1220", fg=TEXT, insertbackground=TEXT, font=("Consolas", 13))
         memory_entry.pack(side="left", padx=8)
         memory_entry.bind("<KeyRelease>", lambda _event: self.update_large_file_hint())
         self.large_file_hint = tk.Label(self.p_send, text="Selecciona un archivo para calcular tamaño y recomendación.", fg=MUTED, bg=PANEL, font=("Segoe UI", 13, "bold"), anchor="w", justify="left", wraplength=900)
@@ -644,7 +665,7 @@ class App:
         tk.Checkbutton(self.p_send, text="Confirmo que el control está preparado según el procedimiento aprobado; no iniciaré ciclo ni movimiento desde esta aplicación.", variable=self.send_ack, command=self.update_next, fg=TEXT, bg=PANEL, selectcolor=BG, activebackground=PANEL, activeforeground=TEXT, wraplength=850, justify="left").pack(anchor="w", pady=8)
         self.progress = ttk.Progressbar(self.p_send, maximum=100, style="DCNC.Horizontal.TProgressbar")
         self.progress.pack(fill="x", pady=18)
-        self.transport_stats = tk.Label(self.p_send, text="0 B / 0 B · 0 líneas · velocidad — · restante —", fg=MUTED, bg=PANEL, font=("Consolas", 12), anchor="w")
+        self.transport_stats = tk.Label(self.p_send, text="0 B / 0 B · 0 líneas · velocidad — · restante —", fg=MUTED, bg=PANEL, font=("Consolas", 13), anchor="w")
         self.transport_stats.pack(fill="x", pady=(0, 6))
         self.send_status = tk.Label(self.p_send, text="Esperando confirmación.", fg=MUTED, bg=PANEL, font=("Segoe UI", 14, "bold"), anchor="w")
         self.send_status.pack(fill="x")
@@ -718,7 +739,7 @@ class App:
         self.readback_btn.pack(anchor="w", pady=(18, 8))
         self.verify_result = tk.Label(self.p_verify, text="Estado: TRANSPORTE NO VERIFICADO", fg="#fde68a", bg=PANEL, font=("Segoe UI", 18, "bold"), anchor="w")
         self.verify_result.pack(fill="x", pady=18)
-        self.verify_hashes = tk.Label(self.p_verify, text="Hashes y diagnóstico: —", fg=MUTED, bg=PANEL, font=("Consolas", 12), anchor="w", justify="left", wraplength=900)
+        self.verify_hashes = tk.Label(self.p_verify, text="Hashes y diagnóstico: —", fg=MUTED, bg=PANEL, font=("Consolas", 13), anchor="w", justify="left", wraplength=900)
         self.verify_hashes.pack(fill="x", pady=(0, 18))
         self.back_btn = GuidedButton(self.p_verify, text="VOLVER A REVISIÓN", command=lambda: self.show_phase(3), bg="#475569", fg=TEXT, font=("Segoe UI", 14, "bold"), padx=14, pady=10)
         self.back_btn.pack(anchor="e")
@@ -732,11 +753,11 @@ class App:
     def update_next(self):
         enabled_mode = self.hardware_ack.get()
         self.set_button(self.next_mode, enabled_mode)
-        self.set_button(self.next_file, bool(self.file))
+        self.set_button(self.next_file, bool(self.file) and enabled_mode)
         self.set_button(self.next_review, bool(self.file) and self.review_valid)
         self.set_button(self.choose_btn, not bool(self.file))
         profile_ok = self.selected_serial_profile()["supported"] if hasattr(self, "protocol") else True
-        self.set_button(self.send_btn, bool(self.file) and profile_ok and self.send_ack.get() and not self.sending and self.port.get() != "Auto")
+        self.set_button(self.send_btn, enabled_mode and bool(self.file) and profile_ok and self.send_ack.get() and not self.sending and self.port.get() != "Auto")
 
     def set_button(self, button, enabled):
         button.configure(state="normal" if enabled else "disabled")
@@ -817,6 +838,33 @@ class App:
                 continue
         return result
 
+    @staticmethod
+    def _resolve_restricted_path(path, roots):
+        """Resuelve symlinks y solo devuelve rutas contenidas en alguna raíz aprobada."""
+        try:
+            resolved = Path(path).expanduser().resolve(strict=True)
+            for root in roots:
+                approved = Path(root).expanduser().resolve(strict=True)
+                try:
+                    resolved.relative_to(approved)
+                    return resolved
+                except ValueError:
+                    continue
+        except (OSError, RuntimeError):
+            return None
+        return None
+
+    @classmethod
+    def _restricted_parent(cls, path, roots):
+        resolved = cls._resolve_restricted_path(path, roots)
+        if resolved is None:
+            return None
+        for root in roots:
+            approved = cls._resolve_restricted_path(root, roots)
+            if approved == resolved:
+                return None
+        return cls._resolve_restricted_path(resolved.parent, roots)
+
     def choose_restricted_file(self, title):
         """Selector controlado: no permite salir de las carpetas autorizadas."""
         roots = self.allowed_file_roots()
@@ -837,13 +885,13 @@ class App:
         left = tk.Frame(body, bg="#0b1220", padx=10, pady=10)
         left.pack(side="left", fill="y", padx=(0, 12))
         tk.Label(left, text="Ubicaciones autorizadas", fg=CYAN, bg="#0b1220", font=("Segoe UI", 13, "bold")).pack(anchor="w")
-        root_list = tk.Listbox(left, width=30, height=20, bg="#0b1220", fg=TEXT, selectbackground=BLUE, font=("Segoe UI", 10), activestyle="none", exportselection=False)
+        root_list = tk.Listbox(left, width=30, height=20, bg="#0b1220", fg=TEXT, selectbackground=BLUE, font=("Segoe UI", 13), activestyle="none", exportselection=False)
         root_list.pack(fill="y", expand=True, pady=(8, 0))
         right = tk.Frame(body, bg="#0b1220", padx=10, pady=10)
         right.pack(side="left", fill="both", expand=True)
-        current_label = tk.Label(right, text="", fg=MUTED, bg="#0b1220", font=("Consolas", 12), anchor="w")
+        current_label = tk.Label(right, text="", fg=MUTED, bg="#0b1220", font=("Consolas", 13), anchor="w")
         current_label.pack(fill="x")
-        entries = tk.Listbox(right, bg="#0b1220", fg=TEXT, selectbackground=BLUE, font=("Consolas", 12), activestyle="none", exportselection=False)
+        entries = tk.Listbox(right, bg="#0b1220", fg=TEXT, selectbackground=BLUE, font=("Consolas", 13), activestyle="none", exportselection=False)
         entries.pack(fill="both", expand=True, pady=(8, 0))
         selected = {"path": None}
         current = {"path": roots[0]}
@@ -851,6 +899,9 @@ class App:
         extensions = {".nc", ".cnc", ".tap", ".txt"}
 
         def render(path):
+            path = self._resolve_restricted_path(path, roots)
+            if path is None or not path.is_dir():
+                return
             current["path"] = path
             current_label.config(text=str(path))
             entries.delete(0, "end")
@@ -860,25 +911,31 @@ class App:
             except OSError as exc:
                 messagebox.showerror("No se puede leer", str(exc), parent=dialog)
                 return
-            if path not in roots:
+            parent = self._restricted_parent(path, roots)
+            if parent is not None:
                 entries.insert("end", "..  (volver a la carpeta autorizada)")
-                listing.append(path.parent)
+                listing.append(parent)
             for child in children:
-                if child.is_dir():
+                safe_child = self._resolve_restricted_path(child, roots)
+                if safe_child is None:
+                    continue
+                if safe_child.is_dir():
                     entries.insert("end", f"📁 {child.name}")
-                    listing.append(child)
-                elif child.suffix.lower() in extensions:
+                    listing.append(safe_child)
+                elif safe_child.is_file() and safe_child.suffix.lower() in extensions:
                     entries.insert("end", f"📄 {child.name}")
-                    listing.append(child)
+                    listing.append(safe_child)
 
         def open_selected(_event=None):
             selection = entries.curselection()
             if not selection:
                 return
-            item = listing[selection[0]]
+            item = self._resolve_restricted_path(listing[selection[0]], roots)
+            if item is None:
+                return
             if item.is_dir():
                 render(item)
-            else:
+            elif item.is_file():
                 selected["path"] = item
                 dialog.destroy()
 
@@ -963,14 +1020,12 @@ class App:
             return
         size = self.file.stat().st_size
         memory_text = self.memory_kb.get().strip()
-        memory = None
         try:
-            if memory_text:
-                memory = float(memory_text) * 1024
-        except ValueError:
-            self.large_file_hint.config(text="Memoria CNC inválida. Introduce solo un número en KB.", fg="#fecaca")
+            memory = parse_memory_limit_kb(memory_text)
+        except ValueError as exc:
+            self.large_file_hint.config(text=str(exc), fg="#fecaca")
             return
-        if memory and size > memory and self.protocol.get().startswith("TA"):
+        if memory is not None and size > memory and self.protocol.get().startswith("TA"):
             self.large_file_hint.config(text=f"ARCHIVO GRANDE · {size / 1024:.1f} KB supera la memoria indicada ({memory / 1024:.1f} KB). TA será bloqueado; usa DNC si el procedimiento del control lo permite.", fg="#fecaca")
         elif size >= 512 * 1024:
             self.large_file_hint.config(text=f"ARCHIVO GRANDE · {size / 1024:.1f} KB. Se enviará por streaming línea a línea. Recomendación: confirmar memoria o usar DNC.", fg="#fde68a")
@@ -1054,7 +1109,7 @@ class App:
     def start_send(self):
         if self.sending or not self.file:
             return
-        if not self.send_ack.get():
+        if not self.hardware_ack.get() or not self.send_ack.get():
             return
         if not self.review_valid or not self.reviewed_raw_sha256:
             messagebox.showerror("Revisión requerida", "No se inicia la transmisión: primero selecciona y revisa un archivo válido.")
@@ -1068,13 +1123,13 @@ class App:
             )
             self.audit("SERIAL_CONFIGURATION_REJECTED", "; ".join(errors), profile=self.protocol.get(), baud=self.baud.get(), cd_code=cd_code)
             return
-        if profile["protocol"] == "TA" and self.memory_kb.get().strip():
+        if profile["protocol"] == "TA":
             try:
-                memory_bytes = float(self.memory_kb.get().strip()) * 1024
-            except ValueError:
-                messagebox.showerror("Memoria inválida", "Introduce la memoria disponible en KB usando solo números.")
+                memory_bytes = parse_memory_limit_kb(self.memory_kb.get())
+            except ValueError as exc:
+                messagebox.showerror("Memoria inválida", str(exc))
                 return
-            if self.file.stat().st_size > memory_bytes:
+            if memory_bytes is not None and self.file.stat().st_size > memory_bytes:
                 messagebox.showerror("Programa demasiado grande para TA", "El archivo supera la memoria CNC indicada. Selecciona DNC solo si el procedimiento del control lo permite.")
                 self.audit("MEMORY_PREFLIGHT_REJECTED", "Archivo mayor que memoria declarada", file=str(self.file), memory_kb=self.memory_kb.get())
                 return
@@ -1094,7 +1149,6 @@ class App:
             messagebox.showerror("Puerto no disponible", "El puerto seleccionado ya no está presente.")
             return
 
-        self._clear_transmitted_snapshot()
         self.sending = True
         self.stop_flag = False
         self.cancel_event.clear()
@@ -1293,10 +1347,10 @@ class App:
                 self.wait_for_flow_resume()
                 data = (line + "\r").encode("ascii", errors="strict")
                 written = self.port_obj.write(data)
-                if written != len(data):
+                accepted = written if isinstance(written, int) and 0 <= written <= len(data) else 0
+                self.bytes_sent += accepted
+                if accepted != len(data):
                     raise IOError(f"Escritura incompleta del bloque {self.lines_sent + 1}: {written!r}/{len(data)} bytes.")
-                self.port_obj.flush()
-                self.bytes_sent += written
                 self.lines_sent += 1
                 now = time.monotonic()
                 if now - last_ui_update >= 0.25:
@@ -1331,9 +1385,12 @@ class App:
                     pass
                 self.port_obj = None
             if snapshot and completed:
-                self._clear_transmitted_snapshot()
-                self.transmitted_snapshot = snapshot
-                snapshot = None
+                # La primera copia terminada queda como referencia estable para todos
+                # los intentos de lectura; una retransmisión del mismo archivo revisado
+                # no sustituye ni altera esa referencia.
+                if self.transmitted_snapshot is None:
+                    self.transmitted_snapshot = snapshot
+                    snapshot = None
             if snapshot:
                 try:
                     snapshot.unlink(missing_ok=True)
@@ -1386,6 +1443,12 @@ class App:
         self.flow_monitor_stop.set()
         with self.flow_condition:
             self.flow_condition.notify_all()
+        port_obj = self.port_obj
+        if port_obj is not None:
+            try:
+                port_obj.close()
+            except Exception:
+                pass
         self.send_status.configure(text="DETENCIÓN SOLICITADA · se dejarán de iniciar bloques; los bytes ya entregados no se pueden retirar.", fg="#fde68a")
     def choose_readback(self):
         if not self.verify_ack.get():
@@ -1419,7 +1482,6 @@ class App:
             self.verify_info.config(text=f"No se pudo leer o interpretar el archivo seleccionado: {exc}")
             self.verify_hashes.config(text="Hashes y diagnóstico: no disponibles")
             self.audit("READBACK_INVALID", str(exc), source=str(verification_source), readback=str(self.readback))
-            self._clear_transmitted_snapshot()
             return
         self.verify_hashes.config(text=f"SHA-256 canónico original: {expected}\nSHA-256 canónico lectura:  {actual}\nLíneas original/lectura: {expected_count}/{actual_count}\nDiagnóstico: {first_difference or 'sin diferencias'}")
         if expected == actual:
@@ -1431,7 +1493,6 @@ class App:
             self.verify_info.config(text="La lectura posterior no coincide. No ejecutes el programa; revisa el diagnóstico y vuelve a leerlo desde la Fadal.")
             state = "READBACK_MISMATCH"
         self.audit(state, "Comparación de lectura posterior", source=str(verification_source), readback=str(self.readback), expected=expected, actual=actual)
-        self._clear_transmitted_snapshot()
 
     def _clear_transmitted_snapshot(self):
         snapshot = getattr(self, "transmitted_snapshot", None)

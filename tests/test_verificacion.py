@@ -6,12 +6,14 @@ original y la lectura posterior obtenida después de una transmisión.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 VERIFY_SCRIPT = PROJECT_ROOT / "verificacion.py"
@@ -32,6 +34,10 @@ class TestCanonicalBytes(unittest.TestCase):
     def test_no_agrega_salto_final(self):
         self.assertEqual(canonical_bytes(b"A"), b"A")
         self.assertEqual(canonical_bytes(b"A\n"), b"A\n")
+
+    def test_conserva_bom_espacios_y_salto_terminal(self):
+        self.assertEqual(canonical_bytes(b"\xef\xbb\xbf A  \r\n"), b"\xef\xbb\xbf A  \n")
+        self.assertNotEqual(canonical_bytes(b"A"), canonical_bytes(b"A\n"))
 
 
 class TestComparison(unittest.TestCase):
@@ -64,6 +70,33 @@ class TestComparison(unittest.TestCase):
         result = compare_files(self.original, self.readback)
         self.assertTrue(result.coincide)
 
+    def test_lf_crlf_y_cr_tienen_el_mismo_hash_canonico(self):
+        variants = (b"A\nB\n", b"A\r\nB\r\n", b"A\rB\r")
+        fingerprints = []
+        for index, content in enumerate(variants):
+            path = self.root / f"lines-{index}.nc"
+            path.write_bytes(content)
+            fingerprints.append(fingerprint(path))
+        canonical_hash = hashlib.sha256(b"A\nB\n").hexdigest()
+        self.assertEqual([item.sha256_canonico for item in fingerprints], [canonical_hash] * 3)
+        self.assertEqual([item.lineas for item in fingerprints], [2, 2, 2])
+        self.assertEqual([item.size_canonico for item in fingerprints], [4, 4, 4])
+        self.assertEqual(fingerprints[0].sha256_original, hashlib.sha256(variants[0]).hexdigest())
+        self.assertNotEqual(fingerprints[0].sha256_original, fingerprints[1].sha256_original)
+
+    def test_final_con_y_sin_lf_se_conserva_en_hash_y_conteo(self):
+        with_lf = self.root / "with-lf.nc"
+        without_lf = self.root / "without-lf.nc"
+        with_lf.write_bytes(b"A\n")
+        without_lf.write_bytes(b"A")
+        with_fp = fingerprint(with_lf)
+        without_fp = fingerprint(without_lf)
+        self.assertNotEqual(with_fp.sha256_canonico, without_fp.sha256_canonico)
+        self.assertEqual(with_fp.lineas, 1)
+        self.assertEqual(without_fp.lineas, 1)
+        self.assertEqual(with_fp.size_canonico, 2)
+        self.assertEqual(without_fp.size_canonico, 1)
+
     def test_cambio_de_coordenada_no_coincide(self):
         self.write_pair(b"G01 X10.000 F100\n", b"G01 X10.100 F100\n")
         result = compare_files(self.original, self.readback)
@@ -94,6 +127,82 @@ class TestComparison(unittest.TestCase):
         self.assertNotEqual(result.sha256_original, result.sha256_canonico)
         self.assertEqual(result.size_original, 3)
         self.assertEqual(result.size_canonico, 2)
+
+    def test_normaliza_crlf_que_cruza_limite_de_bloque(self):
+        self.original.write_bytes(b"ab\r\ncd\rEF\r")
+        expected = b"ab\ncd\nEF\n"
+        for block_size in (1, 2, 3, 4):
+            with self.subTest(block_size=block_size), patch("verificacion._BLOCK_SIZE", block_size):
+                result = fingerprint(self.original)
+                self.assertEqual(result.sha256_canonico, hashlib.sha256(expected).hexdigest())
+                self.assertEqual(result.size_original, 10)
+                self.assertEqual(result.size_canonico, len(expected))
+                self.assertEqual(result.lineas, 3)
+
+    def test_lectura_acotada_sin_read_sin_limite(self):
+        self.original.write_bytes(b"A\r\nB\rC\n" * 5)
+        real_open = Path.open
+        read_sizes = []
+
+        class TrackingReader:
+            def __init__(self, wrapped):
+                self.wrapped = wrapped
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                return self.wrapped.__exit__(exc_type, exc, traceback)
+
+            def read(self, size=-1):
+                read_sizes.append(size)
+                return self.wrapped.read(size)
+
+            def fileno(self):
+                return self.wrapped.fileno()
+
+        def tracked_open(path, mode="r", *args, **kwargs):
+            return TrackingReader(real_open(path, mode, *args, **kwargs))
+
+        with patch("verificacion._BLOCK_SIZE", 4), patch("verificacion.Path.open", new=tracked_open):
+            result = fingerprint(self.original)
+        self.assertTrue(read_sizes)
+        self.assertTrue(all(size == 4 for size in read_sizes))
+        self.assertEqual(result.size_original, len(b"A\r\nB\rC\n" * 5))
+
+    def test_detecta_cambio_del_archivo_durante_lectura(self):
+        self.original.write_bytes(b"A" * 32)
+        real_open = Path.open
+
+        class MutatingReader:
+            def __init__(self, wrapped, path):
+                self.wrapped = wrapped
+                self.path = path
+                self.mutated = False
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                return self.wrapped.__exit__(exc_type, exc, traceback)
+
+            def read(self, size=-1):
+                data = self.wrapped.read(size)
+                if not self.mutated:
+                    with real_open(self.path, "wb") as writer:
+                        writer.write(b"B" * 32)
+                    self.mutated = True
+                return data
+
+            def fileno(self):
+                return self.wrapped.fileno()
+
+        def mutating_open(path, mode="r", *args, **kwargs):
+            return MutatingReader(real_open(path, mode, *args, **kwargs), path)
+
+        with patch("verificacion._BLOCK_SIZE", 8), patch("verificacion.Path.open", new=mutating_open):
+            with self.assertRaisesRegex(OSError, "cambió durante la lectura"):
+                fingerprint(self.original)
 
     def test_archivo_inexistente_falla(self):
         self.original.write_bytes(b"A\n")

@@ -52,16 +52,16 @@ sudo mkdir -p /opt/dcnconect/app
 sudo chown -R "$USER":"$USER" /opt/dcnconect
 ```
 
-Copiar el paquete `DCNConect_redisenado.zip` a la Raspberry Pi mediante un medio aprobado. Por ejemplo, desde otra máquina de confianza:
+Copiar el paquete `DCNConect-Linux-ARM64-Source.zip` a la Raspberry Pi mediante un medio aprobado. Por ejemplo, desde otra máquina de confianza:
 
 ```bash
-scp DCNConect_redisenado.zip usuario@IP_DE_LA_RASPBERRY:/tmp/
+scp DCNConect-Linux-ARM64-Source.zip usuario@IP_DE_LA_RASPBERRY:/tmp/
 ```
 
 En la Raspberry Pi:
 
 ```bash
-unzip -o /tmp/DCNConect_redisenado.zip -d /opt/dcnconect/app
+unzip -o /tmp/DCNConect-Linux-ARM64-Source.zip -d /opt/dcnconect/app
 cd /opt/dcnconect/app
 ```
 
@@ -107,27 +107,18 @@ groups
 
 No interpretar que pertenecer a `dialout` significa que la Fadal está conectada o preparada.
 
-## 8. Primera prueba obligatoria: SIMULACIÓN
+## 8. Primera prueba obligatoria: validación offline
 
-Iniciar la aplicación sin ningún adaptador conectado:
+Esta edición **no incluye modo de simulación**. No uses la interfaz para ensayar transmisiones sin un control y un adaptador reales preparados según un procedimiento aprobado. La instalación se comprueba primero con pruebas locales que no abren puertos:
 
 ```bash
 cd /opt/dcnconect/app
 . .venv/bin/activate
-python dcnconect.py
+python -m py_compile dcnconect.py verificacion.py transport_utils.py
+python -m unittest discover -s tests -v
 ```
 
-En la interfaz:
-
-1. Confirmar **HARDWARE REAL** y el procedimiento aprobado.
-2. Seleccionar un programa de prueba que no se vaya a mecanizar.
-3. Revisar la vista previa, el número de líneas y el SHA-256.
-4. Avanzar con el botón que parpadea.
-5. Pulsar **TRANSMITIR TA (NO VERIFICADO)** con la Fadal preparada según el procedimiento.
-6. Confirmar el progreso por bytes y líneas, y después realizar una lectura PU posterior.
-7. Cerrar la aplicación normalmente.
-
-No conectar el cable a la Fadal para esta prueba.
+No conectes la Fadal ni concedas acceso al puerto serie durante estas pruebas. Una prueba unitaria exitosa valida el software aislado; no certifica el cable, el adaptador ni el control.
 
 ## 9. Probar el verificador sin hardware
 
@@ -164,7 +155,7 @@ Debe mostrar `NO COINCIDE · NO EJECUTAR`.
 
 ## 10. Lanzador de escritorio opcional
 
-Crear un lanzador únicamente después de completar las pruebas de simulación:
+Crear un lanzador únicamente después de completar las pruebas offline:
 
 ```bash
 mkdir -p ~/.local/share/applications
@@ -180,13 +171,13 @@ Categories=Utility;
 EOF
 ```
 
-El lanzador no cambia el modo inicial: la aplicación debe abrir en **SIMULACIÓN**.
+La aplicación abre en **HARDWARE REAL** con la confirmación del procedimiento desmarcada. El lanzador no inicia una transferencia automáticamente.
 
 ## 11. No instalar como servicio de arranque
 
 No crear un servicio `systemd` que transmita, abra automáticamente el puerto o verifique el archivo más reciente. La selección de la lectura posterior debe ser explícita para evitar comparar el archivo equivocado. Una aplicación gráfica iniciada por el usuario es preferible para este flujo.
 
-Si se requiere iniciar la interfaz al entrar en el escritorio, debe iniciarse solamente la ventana de DCNConect en modo simulación; nunca una transmisión automática.
+Si se requiere iniciar la interfaz al entrar en el escritorio, puede abrirse la ventana de DCNConect; nunca debe configurarse una transmisión automática.
 
 ## 12. Control de versiones y actualización
 
@@ -197,7 +188,7 @@ sudo cp -a /opt/dcnconect/app "/opt/dcnconect/app.backup.$(date +%Y%m%d_%H%M%S)"
 cp -a ~/.local/share/DCNConect "${HOME}/DCNConect.backup.$(date +%Y%m%d_%H%M%S)" 2>/dev/null || true
 ```
 
-Instalar la nueva versión en una carpeta temporal, ejecutar `py_compile` y repetir todas las pruebas de simulación antes de sustituir `/opt/dcnconect/app`. No sobrescribir programas CNC originales.
+Instalar la nueva versión en una carpeta temporal, ejecutar `py_compile` y repetir todas las pruebas offline antes de sustituir `/opt/dcnconect/app`. No sobrescribir programas CNC originales.
 
 ## 13. Auditoría y respaldos
 
@@ -224,7 +215,7 @@ No incluir credenciales, claves privadas ni archivos temporales en un respaldo c
 
 ## 14. Habilitación controlada de HARDWARE
 
-Solo después de aprobar la instalación, la simulación y el procedimiento del taller:
+Solo después de aprobar la instalación, las pruebas offline y el procedimiento del taller:
 
 1. Identificar la revisión exacta del control Fadal.
 2. Confirmar la tabla `CD,#` y el protocolo en su documentación.
@@ -243,7 +234,7 @@ El perfil DNC/PU está disponible como flujo continuo no persistente con XON/XOF
 
 La instalación se considera lista para producción de software cuando:
 
-- la aplicación abre en SIMULACIÓN;
+- la aplicación abre en HARDWARE REAL con la confirmación del procedimiento desmarcada;
 - `py_compile` no produce errores;
 - el caso CRLF/LF se verifica;
 - una modificación real produce `NO COINCIDE · NO EJECUTAR`;

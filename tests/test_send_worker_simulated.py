@@ -11,22 +11,34 @@ from dcnconect import App
 
 
 class FakePort:
-    def __init__(self, *_args, short_write=False, **_kwargs):
+    def __init__(self, *_args, short_write=False, block_write=False, **_kwargs):
         self.incoming = [bytes([dcnconect.XON])]
         self.writes = []
         self.closed = False
+        self.write_timeout = _kwargs.get("write_timeout")
         self.short_write = short_write
+        self.block_write = block_write
+        self.write_started = threading.Event()
+        self.closed_event = threading.Event()
 
     def read(self, _size=1):
         if self.incoming:
             return self.incoming.pop(0)
+        if self.closed:
+            return b""
         time.sleep(0.001)
         return b""
 
     def write(self, data):
-        self.writes.append(bytes(data))
+        self.write_started.set()
+        if self.block_write:
+            self.closed_event.wait(2)
+            return 0
         if self.short_write:
-            return max(0, len(data) - 1)
+            accepted = max(0, len(data) - 1)
+            self.writes.append(bytes(data[:accepted]))
+            return accepted
+        self.writes.append(bytes(data))
         return len(data)
 
     def flush(self):
@@ -34,6 +46,7 @@ class FakePort:
 
     def close(self):
         self.closed = True
+        self.closed_event.set()
 
 
 class FakeProgress:
@@ -80,7 +93,7 @@ class TestSimulatedSendWorker(unittest.TestCase):
         dcnconect.list_ports = self.original_ports
         self.tempdir.cleanup()
 
-    def make_harness(self, *, short_write=False, mutate_source=False):
+    def make_harness(self, *, short_write=False, block_write=False, mutate_source=False):
         class FakeSerialModule:
             SEVENBITS = 7
             EIGHTBITS = 8
@@ -90,7 +103,7 @@ class TestSimulatedSendWorker(unittest.TestCase):
 
             @staticmethod
             def Serial(*args, **kwargs):
-                self.fake_port = FakePort(*args, short_write=short_write, **kwargs)
+                self.fake_port = FakePort(*args, short_write=short_write, block_write=block_write, **kwargs)
                 return self.fake_port
 
         dcnconect.serial = FakeSerialModule
@@ -165,6 +178,7 @@ class TestSimulatedSendWorker(unittest.TestCase):
         self.assertTrue(app.completed)
         self.assertEqual(b"".join(self.fake_port.writes), b"%\rO1\rM30\r%\r")
         self.assertTrue(self.fake_port.closed)
+        self.assertEqual(self.fake_port.write_timeout, 2)
         self.assertIsNotNone(app.transmitted_snapshot)
         self.assertTrue(app.transmitted_snapshot.exists())
         self.assertIn("recepción no verificada", app.final_text)
@@ -184,9 +198,31 @@ class TestSimulatedSendWorker(unittest.TestCase):
         App.send_worker(app)
 
         self.assertFalse(app.completed)
-        self.assertEqual(app.bytes_sent, 0)
+        self.assertEqual(app.bytes_sent, len(b"%"))
+        self.assertEqual(b"".join(self.fake_port.writes), b"%")
         self.assertIn("Escritura incompleta", app.final_text)
         self.assertTrue(self.fake_port.closed)
+        self.assertIsNone(app.transmitted_snapshot)
+
+    def test_operator_stop_closes_blocked_fake_write_promptly_and_stays_unverified(self):
+        app = self.make_harness(block_write=True)
+        worker = threading.Thread(target=App.send_worker, args=(app,))
+        worker.start()
+        deadline = time.monotonic() + 1
+        while self.fake_port is None and worker.is_alive() and time.monotonic() < deadline:
+            time.sleep(0.001)
+        self.assertIsNotNone(self.fake_port, "el worker no abrió el puerto fake")
+        self.assertTrue(self.fake_port.write_started.wait(1), "el worker no llegó a write()")
+
+        App.stop_send(app)
+
+        worker.join(0.75)
+        self.assertFalse(worker.is_alive(), "la detención no interrumpió pronto la escritura fake")
+        self.assertTrue(self.fake_port.closed)
+        self.assertFalse(app.completed)
+        self.assertEqual(b"".join(self.fake_port.writes), b"")
+        self.assertEqual(app.bytes_sent, 0)
+        self.assertIsNone(app.transmitted_snapshot)
 
 
 if __name__ == "__main__":

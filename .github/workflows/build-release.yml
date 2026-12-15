@@ -1,0 +1,118 @@
+name: Native builds and release assets
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up pinned CPython
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.3"
+      - name: Test and build
+        shell: pwsh
+        run: .\build_windows.ps1
+      - name: Create Windows archive
+        shell: pwsh
+        run: Compress-Archive -Path dist\DCNConect -DestinationPath dist\DCNConect-Windows-x64.zip -CompressionLevel Optimal
+      - name: Upload Windows archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-archive
+          path: dist/DCNConect-Windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  linux-x86_64:
+    name: Linux x86_64 and ARM64 source
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up pinned CPython
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.3"
+      - name: Confirm native runner architecture
+        run: test "$(uname -m)" = x86_64
+      - name: Test and build
+        run: ./build_linux.sh
+      - name: Create Linux x86_64 archive
+        run: tar -czf dist/DCNConect-Linux-x86_64.tar.gz -C dist DCNConect
+      - name: Create ARM64 source archive (not a binary)
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/DCNConect-Linux-ARM64-Source"
+          mkdir -p "$stage/tests"
+          cp DCNConect.spec build_linux.sh BUILD.md requirements.txt \
+            dcnconect.py transport_utils.py verificacion.py \
+            OPERACION_SEGURA.md fadal_background.png Fadal_VMC_4020_Comunicacion_Serial.txt Manual_del_Usuario.pdf \
+            "$stage/"
+          cp tests/test_*.py "$stage/tests/"
+          (cd "$stage" && zip -q -r "$GITHUB_WORKSPACE/dist/DCNConect-Linux-ARM64-Source.zip" .)
+      - name: Upload Linux and ARM64-source archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-archives
+          path: |
+            dist/DCNConect-Linux-x86_64.tar.gz
+            dist/DCNConect-Linux-ARM64-Source.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  checksums-and-release:
+    name: Checksums and optional GitHub Release
+    needs:
+      - windows-x64
+      - linux-x86_64
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download build archives
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify archive set and calculate SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          test -f DCNConect-Windows-x64.zip
+          test -f DCNConect-Linux-x86_64.tar.gz
+          test -f DCNConect-Linux-ARM64-Source.zip
+          sha256sum \
+            DCNConect-Windows-x64.zip \
+            DCNConect-Linux-x86_64.tar.gz \
+            DCNConect-Linux-ARM64-Source.zip \
+            > DCNConect-SHA256SUMS.txt
+          cat DCNConect-SHA256SUMS.txt
+      - name: Upload checksums and release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: dist/DCNConect-SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Attach assets to version-tag Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/DCNConect-Windows-x64.zip
+            dist/DCNConect-Linux-x86_64.tar.gz
+            dist/DCNConect-Linux-ARM64-Source.zip
+            dist/DCNConect-SHA256SUMS.txt

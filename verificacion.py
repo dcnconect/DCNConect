@@ -16,9 +16,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+
+_BLOCK_SIZE = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -67,16 +71,108 @@ def line_count(canonical: bytes) -> int:
     return canonical.count(b"\n") + (0 if canonical.endswith(b"\n") else 1)
 
 
+def _stat_signature(stat_result) -> tuple[int, int, int, int, int]:
+    """Metadatos que permiten detectar cambios ordinarios durante la lectura."""
+    return (
+        stat_result.st_dev,
+        stat_result.st_ino,
+        stat_result.st_size,
+        stat_result.st_mtime_ns,
+        stat_result.st_ctime_ns,
+    )
+
+
+def _update_canonical(
+    data: bytes,
+    digest,
+    *,
+    size: int,
+    newline_count: int,
+    last_byte: int | None,
+) -> tuple[int, int, int | None]:
+    if not data:
+        return size, newline_count, last_byte
+    digest.update(data)
+    size += len(data)
+    newline_count += data.count(b"\n")
+    last_byte = data[-1]
+    return size, newline_count, last_byte
+
+
 def fingerprint(path: str | Path) -> FileFingerprint:
-    original = read_bytes(path)
-    canonical = canonical_bytes(original)
+    """Calcula hashes y métricas en bloques, sin cargar el archivo completo.
+
+    Se conserva un único byte de estado entre bloques para que una pareja CRLF
+    dividida por el límite de lectura se normalice como una sola LF. Los
+    metadatos se comparan antes y después para detectar modificaciones
+    ordinarias mientras se genera el fingerprint.
+    """
+    file_path = Path(path)
+    if not file_path.is_file():
+        raise FileNotFoundError(f"No existe un archivo regular: {file_path}")
+
+    raw_digest = hashlib.sha256()
+    canonical_digest = hashlib.sha256()
+    original_size = 0
+    canonical_size = 0
+    newline_count = 0
+    last_canonical_byte: int | None = None
+    pending_cr = False
+
+    with file_path.open("rb") as stream:
+        before = _stat_signature(os.fstat(stream.fileno()))
+        while True:
+            block = stream.read(_BLOCK_SIZE)
+            if not block:
+                break
+            raw_digest.update(block)
+            original_size += len(block)
+
+            if pending_cr:
+                if block.startswith(b"\n"):
+                    block = b"\n" + block[1:]
+                else:
+                    block = b"\n" + block
+                pending_cr = False
+
+            if block.endswith(b"\r"):
+                pending_cr = True
+                block = block[:-1]
+            canonical_block = block.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            canonical_size, newline_count, last_canonical_byte = _update_canonical(
+                canonical_block,
+                canonical_digest,
+                size=canonical_size,
+                newline_count=newline_count,
+                last_byte=last_canonical_byte,
+            )
+
+        if pending_cr:
+            canonical_size, newline_count, last_canonical_byte = _update_canonical(
+                b"\n",
+                canonical_digest,
+                size=canonical_size,
+                newline_count=newline_count,
+                last_byte=last_canonical_byte,
+            )
+
+        after = _stat_signature(os.fstat(stream.fileno()))
+
+    # También detecta reemplazos del archivo mientras el descriptor seguía
+    # apuntando al inode anterior. La comparación de metadatos no puede excluir
+    # cambios que restauren deliberadamente todos los metadatos observables.
+    path_after = _stat_signature(file_path.stat())
+    if before != after or after != path_after or original_size != before[2]:
+        raise OSError(f"El archivo cambió durante la lectura: {file_path}")
+
+    lineas = 0 if canonical_size == 0 else newline_count + (last_canonical_byte != ord("\n"))
     return FileFingerprint(
-        path=str(Path(path).resolve()),
-        size_original=len(original),
-        size_canonico=len(canonical),
-        sha256_original=sha256(original),
-        sha256_canonico=sha256(canonical),
-        lineas=line_count(canonical),
+        path=str(file_path.resolve()),
+        size_original=original_size,
+        size_canonico=canonical_size,
+        sha256_original=raw_digest.hexdigest(),
+        sha256_canonico=canonical_digest.hexdigest(),
+        lineas=lineas,
     )
 
 
