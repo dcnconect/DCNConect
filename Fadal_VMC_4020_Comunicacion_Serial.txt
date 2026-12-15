@@ -1,0 +1,143 @@
+================================================================================
+GUIA COMPLETA: FADAL VMC 4020 - ESPECIFICACIONES Y COMUNICACION SERIAL (RS-232)
+================================================================================
+
+1. ESPECIFICACIONES TECNICAS PRINCIPALES (FADAL VMC 4020)
+--------------------------------------------------------------------------------
+- Recorrido Eje X: 40" (1,016 mm) | Mesa: 48" x 20" (1,219 x 508 mm)
+- Recorrido Eje Y: 20" (508 mm)
+- Recorrido Eje Z: 20" (508 mm) [Opcional columna extendida: 28" / 711 mm]
+- Peso Max. sobre Mesa: 1,500 lbs (680 kg) [Hasta 2,866 lbs en modelo 4020A]
+- Cono del Husillo: CAT 40 (o BT 40) [Opcional CAT 50 en modelos 4020 HT]
+- Velocidad de Husillo: 10,000 RPM estandar (Antiguos: 7,500 | Opcional: 15,000)
+- Potencia de Husillo: 15 HP pico (Opcional 22.5 HP High Torque / VHT)
+- Cambiador (ATC): 21 herramientas tipo paraguas (Opcional 24 o 30 tipo brazo)
+- Avance Rapido (Rapid): 900 IPM en X/Y, 700 IPM en Z (Hasta 1,000 IPM en HS)
+- Avance de Corte: 0.01 - 400 IPM (600 IPM al 150%)
+
+Variantes comunes del modelo 4020:
+* VMC 4020 (Estandar / HT): Guias cuadradas endurecidas (Box Ways) con Turcite.
+* VMC 4020A: Estructura reforzada para mayor carga en mesa y motores robustos.
+* VMC 4020L: Guias lineales (Linear Ways) para mayor velocidad en aluminio/moldes.
+
+
+2. DIFERENCIAS POR TIPO DE CONTROL (COMUNICACION Y MEMORIA)
+--------------------------------------------------------------------------------
+* CNC 88 (1988 - 1992):
+  - Memoria estandar limitada (38 KB a 422 KB). Requiere DNC para piezas 3D.
+  - Velocidad serial maxima estable: 9600 o 19200 baudios.
+  - Codigo G estandar Fadal (Format 1 o Format 2).
+
+* CNC 88HS (1993 - 1998):
+  - Procesador High Speed con anticipacion de bloques (Look-Ahead).
+  - Velocidad serial maxima estable: hasta 38400 baudios.
+  - Memoria ampliable hasta 4 MB mediante tarjetas de expansion.
+
+* 32MP / 64MP (1999 - 2008):
+  - Arquitectura Multi-Procesador con interfaz grafica moderna.
+  - Incluye puerto RS-232, disquetera 3.5", puerto PCMCIA o Ethernet opcional.
+
+
+3. PARAMETROS DE COMUNICACION SERIAL (RS-232)
+--------------------------------------------------------------------------------
+Tanto la PC como el control de la Fadal deben coincidir exactamente:
+
+- Baud Rate (Velocidad): 9600 (rango soportado: 2400 a 38400)
+- Data Bits: 7 (requerido para formato ASCII)
+- Paridad (Parity): Even (Par)
+- Stop Bits: 1
+- Control de Flujo (Handshaking): XON / XOFF (Software)
+
+
+4. DIAGRAMA DE CABLEADO NULL-MODEM (DB25 MAQUINA A DB9 PC)
+--------------------------------------------------------------------------------
+Conector DB25 Macho (Lado Fadal)  --->  Conector DB9 Hembra (Lado PC)
+
+- Pin 2 (DB25 - TXD)  ----------------->  Pin 2 (DB9 - RXD)
+- Pin 3 (DB25 - RXD)  ----------------->  Pin 3 (DB9 - TXD)
+- Pin 7 (DB25 - GND)  ----------------->  Pin 5 (DB9 - Signal Ground)
+- Pines 4 y 5 (DB25)  ----------------->  Puentear entre si en el DB25
+- Blindaje (Shield)   ----------------->  Conectar solo al Pin 1 del DB25
+
+
+5. CONFIGURACION INTERNA EN LA MAQUINA (SETP vs CD)
+--------------------------------------------------------------------------------
+A) Cambio Permanente (Comando SETP):
+   1. En la pantalla "ENTER NEXT COMMAND", escribir: SETP y presionar ENTER.
+   2. Avanzar paginas (tecla P) hasta encontrar el parametro BAUD RATE.
+   3. Seleccionar la velocidad deseada (ej. 9600, 19200 o 38400).
+   4. Salir guardando cambios (tecla MANUAL).
+
+B) Cambio Temporal (Comando CD - Change Data, dura hasta apagar la maquina):
+   - CD,6  = 2400 baudios
+   - CD,7  = 4800 baudios
+   - CD,8  = 9600 baudios
+   - CD,9  = 19200 baudios
+   - CD,10 = 38400 baudios
+
+
+6. COMANDOS DE TRANSFERENCIA Y OPERACION EN EL CONTROL
+--------------------------------------------------------------------------------
+Ejecutar desde la pantalla "ENTER NEXT COMMAND":
+
+- TA,1 : Recibir programa desde la PC hacia la memoria interna del CNC.
+         (Iniciar envio en PC en modo Wait for XON, luego escribir TA,1).
+- PU,2 : Enviar el programa activo desde la memoria del CNC hacia la PC.
+         (Poner PC en modo Recibir, activar programa con PA,# y escribir PU,2).
+- DNC  : Ejecutar programa largo directo desde la PC sin guardarlo en memoria.
+- DNCX : Igual que DNC pero en alta velocidad con flujo continuo (88HS / MP).
+- MU   : Memory Utilization (ver memoria libre y lista de programas cargados).
+- PR   : Listar programas almacenados en memoria.
+- PA,# : Activar un programa especifico (ej. PA,1001).
+
+
+7. REGLAS DEL ARCHIVO NC (CODIGO G) PARA QUE FADAL LO ACEPTE
+--------------------------------------------------------------------------------
+1. Debe comenzar y terminar con el simbolo % en una linea sola.
+2. La segunda linea debe llevar la letra O seguida de 1 a 4 digitos (ej. O1001).
+3. Debe terminar con M2 o M30 antes del % final.
+4. Solo usar letras MAYUSCULAS (sin tabuladores ni caracteres especiales fuera
+   de los parentesis de comentarios).
+
+Ejemplo de estructura valida:
+%
+O1234 (PIEZA MOLDE BASE)
+N10 G0 G17 G40 G80 G90
+N20 T1 M6
+N30 S3500 M3
+N40 G0 X0. Y0. Z1.
+N500 M30
+%
+
+
+8. DIAGNOSTICO DE HARDWARE Y ERRORES COMUNES
+--------------------------------------------------------------------------------
+- PARITY ERROR:
+  Causa: Baud Rate, Data Bits (7) o Paridad (Even) no coinciden.
+  Solucion: Verificar que PC y CNC tengan exactamente 9600, 7, E, 1.
+
+- BUFFER OVERFLOW:
+  Causa: La PC envia datos mas rapido de lo que el control procesa.
+  Solucion: Bajar baudios a 9600, activar XON/XOFF y desactivar el bufer FIFO
+  del puerto COM en el Administrador de Dispositivos de Windows.
+
+- ILLEGAL FORMAT / NUMBER OUT OF RANGE:
+  Causa: Caracteres invalidos, minusculas o falta de encabezado % / Oxxxx.
+  Solucion: Limpiar el archivo de texto en un editor NC.
+
+- SE QUEDA EN "WAITING..." (NO TRANSMITE NADA):
+  Causa: Cable mal conectado, puerto COM incorrecto o chips quemados.
+  Solucion:
+  1. Hacer prueba Loopback puenteando pines 2 y 3 en el cable de la PC.
+  2. Revisar en la tarjeta CPU de la Fadal (puerto J6/J12) los circuitos
+     integrados 1488 (transmisor) y 1489 (receptor), que suelen danarse por
+     estatica al conectar el cable con la maquina encendida.
+
+
+9. RECOMENDACIONES DE HARDWARE Y SOFTWARE EN PC
+--------------------------------------------------------------------------------
+- Adaptador USB a Serial: Usar chips FTDI o Prolific original (ej. StarTech o
+  Tripp Lite) para garantizar los niveles de voltaje RS-232 (+/-12V).
+- Software DNC recomendado: Cimco Edit, Predator DNC, NCNet Lite o Multi-DNC.
+  En controles CNC 88 antiguos, configurar un Line Delay de 5 a 10 ms.
+================================================================================

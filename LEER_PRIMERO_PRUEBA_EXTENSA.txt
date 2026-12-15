@@ -1,0 +1,10 @@
+PROGRAMA DE PRUEBA EXTENSA DCNC
+
+
+Archivo: programa_prueba_extenso.nc
+
+Este archivo contiene 24,000 bloques G04 P0.001 sin movimiento de ejes y sirve para probar la transmision por streaming, el progreso, el retardo y XON/XOFF.
+
+NO EJECUTAR EN LA FADAL. La prueba recomendada es transmitirlo a memoria solo si el control tiene espacio suficiente, o usar DNC segun el procedimiento del taller. Una transmisión terminada no confirma almacenamiento: realiza una lectura PU cuando corresponda.
+
+Si aparece BUFFER OVERFLOW, aumenta el retardo por bloque a 50, 75 o 100 ms y reduce a 9600 baudios.

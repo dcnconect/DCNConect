@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="DCNConect: herramienta multiplataforma para enviar programas CNC a máquinas Fadal por RS-232.">
+  <meta name="theme-color" content="#07111f">
+  <title>DCNConect | Comunicación CNC Fadal</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: #0e1c2e;
+      --panel-2: #12243a;
+      --line: rgba(148, 190, 232, .18);
+      --text: #edf6ff;
+      --muted: #a9bfd5;
+      --blue: #2ea7ff;
+      --cyan: #64dcff;
+      --green: #45d483;
+      --yellow: #ffd36a;
+      --shadow: 0 22px 70px rgba(0,0,0,.3);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; color: var(--text); background:
+        radial-gradient(circle at 12% 0%, rgba(46,167,255,.18), transparent 32rem),
+        radial-gradient(circle at 90% 18%, rgba(69,212,131,.09), transparent 28rem), var(--bg);
+      font: 16px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    a { color: var(--cyan); }
+    .wrap { width: min(1120px, calc(100% - 32px)); margin: auto; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:18px 0; }
+    .brand { display:flex; align-items:center; gap:12px; color:var(--text); text-decoration:none; font-weight:800; letter-spacing:.02em; }
+    .brand img { width:52px; height:52px; object-fit:cover; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+    nav { display:flex; gap:18px; flex-wrap:wrap; }
+    nav a { color:var(--muted); text-decoration:none; font-size:.94rem; }
+    nav a:hover { color:var(--text); }
+    .hero { display:grid; grid-template-columns: 1.05fr .95fr; gap:34px; align-items:center; padding:54px 0 42px; }
+    .eyebrow { color:var(--cyan); font-weight:800; text-transform:uppercase; letter-spacing:.13em; font-size:.78rem; }
+    h1 { margin:10px 0 18px; font-size:clamp(2.4rem, 6vw, 5rem); line-height:1.02; letter-spacing:-.055em; }
+    .lead { max-width:650px; margin:0; color:var(--muted); font-size:1.14rem; }
+    .actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:26px; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 17px; border-radius:11px; border:1px solid var(--line); color:var(--text); text-decoration:none; font-weight:800; cursor:pointer; }
+    .btn.primary { background:linear-gradient(135deg, #168be2, #2ec4ff); border-color:transparent; color:#03111e; }
+    .btn.secondary { background:rgba(255,255,255,.05); }
+    .hero-art { position:relative; padding:18px; border-radius:24px; background:linear-gradient(145deg, rgba(255,255,255,.1), rgba(255,255,255,.025)); border:1px solid var(--line); box-shadow:var(--shadow); }
+    .hero-art img { display:block; width:100%; max-height:420px; object-fit:contain; border-radius:16px; }
+    .status { position:absolute; right:28px; bottom:30px; display:flex; align-items:center; gap:9px; padding:9px 12px; border-radius:999px; background:#07111fee; border:1px solid rgba(69,212,131,.35); color:#caffdf; font-size:.86rem; font-weight:700; }
+    .dot { width:9px; height:9px; background:var(--green); border-radius:50%; box-shadow:0 0 14px var(--green); }
+    section { padding:36px 0; }
+    .section-title { margin:0 0 8px; font-size:1.9rem; letter-spacing:-.03em; }
+    .section-subtitle { margin:0 0 22px; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+    .card { padding:22px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(160deg, rgba(18,36,58,.9), rgba(14,28,46,.78)); }
+    .card h3 { margin:0 0 8px; font-size:1.05rem; }
+    .card p { margin:0; color:var(--muted); }
+    .icon { display:grid; place-items:center; width:42px; height:42px; margin-bottom:14px; border-radius:12px; background:rgba(46,167,255,.14); color:var(--cyan); font-size:1.4rem; }
+    .install { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .codebox { overflow:hidden; border:1px solid var(--line); border-radius:14px; background:#050c15; }
+    .codehead { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; background:rgba(255,255,255,.05); font-weight:800; }
+    .copy { border:1px solid var(--line); border-radius:8px; padding:6px 9px; background:transparent; color:var(--cyan); cursor:pointer; }
+    pre { overflow:auto; margin:0; padding:16px; color:#d8f2ff; font: .82rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space:pre-wrap; word-break:break-word; }
+    .steps { display:grid; gap:10px; counter-reset:steps; }
+    .step { display:grid; grid-template-columns:36px 1fr; gap:14px; align-items:start; padding:15px; border:1px solid var(--line); border-radius:13px; background:rgba(255,255,255,.035); }
+    .step::before { counter-increment:steps; content:counter(steps); display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--blue); color:#03111e; font-weight:900; }
+    .step strong { display:block; margin-bottom:2px; }
+    .step span { color:var(--muted); }
+    .note { padding:18px 20px; border-left:3px solid var(--yellow); border-radius:0 12px 12px 0; background:rgba(255,211,106,.08); color:#ffedbd; }
+    footer { margin-top:34px; padding:28px 0 40px; border-top:1px solid var(--line); color:var(--muted); font-size:.92rem; }
+    @media (max-width: 820px) { .hero, .install { grid-template-columns:1fr; } .grid { grid-template-columns:1fr 1fr; } }
+    @media (max-width: 560px) { .topbar { align-items:flex-start; flex-direction:column; } nav { gap:12px; } .grid { grid-template-columns:1fr; } .hero { padding-top:30px; } }
+  </style>
+</head>
+<body>
+  <header class="wrap topbar">
+    <a class="brand" href="#inicio"><img src="dcnconect-logo.png" alt="Logo DCNConect"><span>DCNConect</span></a>
+    <nav aria-label="Navegación principal"><a href="#descarga">Descarga</a><a href="#instalacion">Instalación</a><a href="#configuracion">Configuración</a><a href="#uso">Uso</a></nav>
+  </header>
+
+  <main id="inicio" class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">DC Laboratory · CNC Fadal</div>
+        <h1>Envía tus programas CNC por RS-232.</h1>
+        <p class="lead">Aplicación de escritorio para revisar programas y transportarlos por RS-232 con una Fadal compatible. El canal serial no confirma por sí solo la identidad ni el estado de la máquina.</p>
+        <div class="actions"><a class="btn primary" href="https://github.com/dcnconect/DCNConect/archive/refs/heads/main.zip">Descargar código fuente</a><a class="btn secondary" href="#instalacion">Ver instalación</a></div>
+      </div>
+      <div class="hero-art"><img src="dcnconect-logo.png" alt="Ilustración DCNConect para CNC Fadal"><div class="status"><i class="dot"></i>RS-232 · hardware real</div></div>
+    </section>
+
+    <section id="descarga">
+      <h2 class="section-title">Qué incluye</h2><p class="section-subtitle">Código fuente, documentación y pruebas locales para preparar la aplicación.</p>
+      <div class="grid">
+        <article class="card"><div class="icon">↔</div><h3>Archivos grandes</h3><p>Transmisión línea a línea con pausa XOFF, reanudación XON, retardo configurable y progreso detallado.</p></article>
+        <article class="card"><div class="icon">⚙</div><h3>RS-232 configurado</h3><p>7 bits, paridad par, 1 bit de parada y XON/XOFF explícito para comunicación Fadal.</p></article>
+        <article class="card"><div class="icon">✓</div><h3>Flujo guiado</h3><p>Valida el archivo, la configuración y la lectura posterior antes de declarar el programa verificado.</p></article>
+      </div>
+    </section>
+
+    <section id="instalacion">
+      <h2 class="section-title">Ejecución desde el código fuente</h2><p class="section-subtitle">Clona el repositorio y prepara un entorno Python aislado. No se distribuye un instalador precompilado en este repositorio.</p>
+      <div class="install">
+        <div class="codebox"><div class="codehead"><span>Windows · PowerShell</span><button class="copy" data-copy="win">Copiar</button></div><pre id="win">git clone https://github.com/dcnconect/DCNConect.git
+cd DCNConect
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python dcnconect.py</pre></div>
+        <div class="codebox"><div class="codehead"><span>Raspberry Pi / Debian / Ubuntu</span><button class="copy" data-copy="linux">Copiar</button></div><pre id="linux">git clone https://github.com/dcnconect/DCNConect.git
+cd DCNConect
+sudo apt install python3-tk python3-venv
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python dcnconect.py</pre></div>
+      </div>
+      <div class="note" style="margin-top:16px">En Linux, autoriza el acceso al puerto según la política del taller. Tkinter, Python y pyserial son requisitos de ejecución.</div>
+    </section>
+
+    <section id="configuracion">
+      <h2 class="section-title">Configuración de la conexión</h2><p class="section-subtitle">La red TCP/IP todavía no forma parte de esta versión. La conexión disponible es serial RS-232.</p>
+      <div class="steps">
+        <div class="step"><div><strong>Prepara el hardware</strong><span>Usa el adaptador y el cable aprobados; confirma el perfil y la velocidad del control en la documentación del taller.</span></div></div>
+        <div class="step"><div><strong>Selecciona el puerto</strong><span>Actualiza la lista y selecciona explícitamente el puerto <code>COM</code> o <code>/dev/ttyUSB…</code> autorizado.</span></div></div>
+        <div class="step"><div><strong>Prueba el canal serial</strong><span>La prueba envía XON/DC1. Una respuesta solo indica actividad del canal; no identifica la Fadal ni confirma que esté lista.</span></div></div>
+      </div>
+    </section>
+
+    <section id="uso">
+      <h2 class="section-title">Uso rápido</h2>
+      <div class="grid"><article class="card"><h3>1. Selecciona un programa</h3><p>Elige un archivo de las ubicaciones autorizadas; el original no se sobrescribe.</p></article><article class="card"><h3>2. Revisa identidad y formato</h3><p>Confirma la vista previa, el tamaño, los diagnósticos y el SHA-256 antes de avanzar.</p></article><article class="card"><h3>3. Transporta y verifica</h3><p>Confirma el procedimiento, transmite y compara una lectura posterior antes de declarar recepción verificada.</p></article></div>
+      <div class="note" style="margin-top:16px">Los archivos extensos se procesan línea a línea y se verifica una copia temporal antes de abrir el puerto. Esto no garantiza que el hardware o el enlace físico no interrumpan la comunicación.</div>
+    </section>
+  </main>
+
+  <footer class="wrap"><b>DCNConect</b> · Herramienta de comunicación para CNC Fadal · <a href="https://github.com/dcnconect/DCNConect">Código fuente en GitHub</a></footer>
+  <script>
+    document.querySelectorAll('.copy').forEach(button => button.addEventListener('click', async () => {
+      const text = document.getElementById(button.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); button.textContent = 'Copiado'; setTimeout(() => button.textContent = 'Copiar', 1400); }
+      catch { button.textContent = 'Selecciona el comando'; }
+    }));
+  </script>
+</body>
+</html>
