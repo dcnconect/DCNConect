@@ -104,12 +104,13 @@ def fingerprint(path: str | Path) -> FileFingerprint:
 
     Se conserva un único byte de estado entre bloques para que una pareja CRLF
     dividida por el límite de lectura se normalice como una sola LF. Los
-    metadatos se comparan antes y después para detectar modificaciones
-    ordinarias mientras se genera el fingerprint.
+    metadatos del descriptor y de la ruta se comparan por separado para evitar
+    diferencias entre las APIs de fstat y stat en Windows.
     """
     file_path = Path(path)
     if not file_path.is_file():
         raise FileNotFoundError(f"No existe un archivo regular: {file_path}")
+    path_before = _stat_signature(file_path.stat())
 
     raw_digest = hashlib.sha256()
     canonical_digest = hashlib.sha256()
@@ -121,6 +122,8 @@ def fingerprint(path: str | Path) -> FileFingerprint:
 
     with file_path.open("rb") as stream:
         before = _stat_signature(os.fstat(stream.fileno()))
+        if before[2] != path_before[2]:
+            raise OSError(f"El archivo cambió durante la lectura: {file_path}")
         while True:
             block = stream.read(_BLOCK_SIZE)
             if not block:
@@ -162,7 +165,7 @@ def fingerprint(path: str | Path) -> FileFingerprint:
     # apuntando al inode anterior. La comparación de metadatos no puede excluir
     # cambios que restauren deliberadamente todos los metadatos observables.
     path_after = _stat_signature(file_path.stat())
-    if before != after or after != path_after or original_size != before[2]:
+    if before != after or path_before != path_after or original_size != before[2]:
         raise OSError(f"El archivo cambió durante la lectura: {file_path}")
 
     lineas = 0 if canonical_size == 0 else newline_count + (last_canonical_byte != ord("\n"))

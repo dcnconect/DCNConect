@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -189,8 +190,13 @@ class TestComparison(unittest.TestCase):
             def read(self, size=-1):
                 data = self.wrapped.read(size)
                 if not self.mutated:
+                    previous_stat = self.path.stat()
                     with real_open(self.path, "wb") as writer:
                         writer.write(b"B" * 32)
+                    os.utime(
+                        self.path,
+                        ns=(previous_stat.st_atime_ns, previous_stat.st_mtime_ns + 2_000_000_000),
+                    )
                     self.mutated = True
                 return data
 
