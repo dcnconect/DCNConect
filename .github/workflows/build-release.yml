@@ -3,6 +3,11 @@ name: Native builds and release assets
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing version tag to rebuild and update, for example v1.0.1"
+        required: false
+        type: string
   push:
     tags:
       - "v*"
@@ -17,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.release_tag || github.ref }}
       - name: Set up pinned CPython
         uses: actions/setup-python@v5
         with:
@@ -41,6 +48,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.release_tag || github.ref }}
       - name: Set up pinned CPython
         uses: actions/setup-python@v5
         with:
@@ -73,11 +82,42 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  linux-arm64:
+    name: Linux ARM64
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.release_tag || github.ref }}
+      - name: Set up pinned CPython
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.3"
+      - name: Confirm native runner architecture
+        run: test "$(uname -m)" = aarch64
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential python3-tk tk-dev zlib1g-dev libffi-dev libssl-dev libbz2-dev libreadline-dev libsqlite3-dev liblzma-dev libncurses-dev
+      - name: Test and build
+        run: ./build_linux.sh
+      - name: Create ARM64 archive
+        run: tar -czf dist/DCNConect-Linux-ARM64.tar.gz -C dist DCNConect
+      - name: Upload ARM64 archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64-archive
+          path: dist/DCNConect-Linux-ARM64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
   checksums-and-release:
     name: Checksums and optional GitHub Release
     needs:
       - windows-x64
       - linux-x86_64
+      - linux-arm64
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -94,10 +134,12 @@ jobs:
           cd dist
           test -f DCNConect-Windows-x64.zip
           test -f DCNConect-Linux-x86_64.tar.gz
+          test -f DCNConect-Linux-ARM64.tar.gz
           test -f DCNConect-Linux-ARM64-Source.zip
           sha256sum \
             DCNConect-Windows-x64.zip \
             DCNConect-Linux-x86_64.tar.gz \
+            DCNConect-Linux-ARM64.tar.gz \
             DCNConect-Linux-ARM64-Source.zip \
             > DCNConect-SHA256SUMS.txt
           cat DCNConect-SHA256SUMS.txt
@@ -114,5 +156,24 @@ jobs:
           files: |
             dist/DCNConect-Windows-x64.zip
             dist/DCNConect-Linux-x86_64.tar.gz
+            dist/DCNConect-Linux-ARM64.tar.gz
             dist/DCNConect-Linux-ARM64-Source.zip
             dist/DCNConect-SHA256SUMS.txt
+      - name: Update selected existing release
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]]
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null
+          gh release upload "$RELEASE_TAG" \
+            dist/DCNConect-Windows-x64.zip \
+            dist/DCNConect-Linux-x86_64.tar.gz \
+            dist/DCNConect-Linux-ARM64.tar.gz \
+            dist/DCNConect-Linux-ARM64-Source.zip \
+            dist/DCNConect-SHA256SUMS.txt \
+            --repo "$GH_REPO" --clobber

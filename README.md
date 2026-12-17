@@ -25,9 +25,9 @@ La aplicación guía al operador por cinco pasos: confirmar el procedimiento, se
 
 ## Instalación desde el código fuente
 
-Los paquetes portables para Windows x64 y Linux x86_64 se publican en [la página de descargas]
- ![CNC](cnc.png)
-(https://dcnconect.github.io/DCNConect/) y en [GitHub Releases](https://github.com/dcnconect/DCNConect/releases). Para Raspberry Pi/Linux ARM64 se proporciona código fuente e instrucciones; no se presenta como binario ARM precompilado. Consulta [`BUILD.md`](BUILD.md) para compilar.
+Los paquetes portables para Windows x64 y Linux x86_64 se publican en la [página de descargas](https://dcnconect.github.io/DCNConect/) y en [GitHub Releases](https://github.com/dcnconect/DCNConect/releases). Para Raspberry Pi/Linux ARM64 se ofrece un paquete nativo para Raspberry Pi OS de 64 bits; el código fuente también sigue disponible. Consulta [`BUILD.md`](BUILD.md) para compilar.
+
+![CNC](cnc.png)
 
 Para ejecutar desde el código fuente se necesita Python 3, Tkinter y un adaptador RS-232 compatible. Esta edición funciona con HARDWARE REAL y no incluye modo de simulación.
 

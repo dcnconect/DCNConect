@@ -34,7 +34,7 @@ No se borra la carpeta `dist` completa. Los scripts no crean archivos zip/tar ni
 
 ## Raspberry Pi / Linux ARM64 (código fuente)
 
-El asset `DCNConect-Linux-ARM64-Source.zip` es **solo código fuente e instrucciones**, no un ejecutable ARM. PyInstaller empaqueta para la arquitectura en que se ejecuta; por ello compila en la Raspberry Pi de 64 bits o en otra máquina Linux ARM64 nativa. No uses el bundle x86_64 de Linux en ARM.
+El asset `DCNConect-Linux-ARM64-Source.zip` sigue siendo **solo código fuente e instrucciones**. La release también publica `DCNConect-Linux-ARM64.tar.gz`, un bundle ejecutable creado en Linux ARM64 nativo para Raspberry Pi OS de 64 bits. El archivo conserva la carpeta completa `DCNConect/`, incluido `_internal/`; ejecuta `DCNConect/DCNConect` después de extraerlo. No uses el bundle x86_64 de Linux en ARM.
 
 Instala Raspberry Pi OS de 64 bits, Tkinter, las dependencias de compilación y CPython 3.12.3. En Debian/Raspberry Pi OS, los paquetes base para Tk y compilación suelen ser:
 
@@ -64,6 +64,7 @@ El workflow `.github/workflows/build-release.yml` ejecuta pruebas antes de compi
 
 - `DCNConect-Windows-x64.zip`
 - `DCNConect-Linux-x86_64.tar.gz`
+- `DCNConect-Linux-ARM64.tar.gz` (ejecutable nativo para Raspberry Pi de 64 bits)
 - `DCNConect-Linux-ARM64-Source.zip` (código fuente)
 - `DCNConect-SHA256SUMS.txt`
 
