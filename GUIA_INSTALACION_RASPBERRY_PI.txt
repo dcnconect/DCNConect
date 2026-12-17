@@ -1,0 +1,52 @@
+GUÍA DE INSTALACIÓN DE DCNConect EN RASPBERRY PI
+MX Linux / Raspberry Pi OS de 64 bits (ARM64)
+
+Esta guía instala DCNConect desde el archivo de código fuente DCNConect-Linux-ARM64-Source.zip. No uses esta guía con el paquete ejecutable .tar.gz.
+
+1. Comprueba que el sistema sea ARM64
+
+Abre una terminal y ejecuta:
+
+uname -m
+
+Debe mostrar: aarch64
+
+2. Instala las herramientas necesarias
+
+sudo apt update
+sudo apt install -y unzip python3 python3-venv python3-pip python3-tk
+
+3. Descarga el código fuente
+
+Desde la página de descargas de DCNConect, descarga “Código fuente ARM64” y guárdalo en la carpeta Descargas.
+
+4. Descomprime e instala las dependencias de Python
+
+Copia y ejecuta estos comandos en la terminal:
+
+mkdir -p ~/DCNConect
+unzip -o ~/Downloads/DCNConect-Linux-ARM64-Source.zip -d ~/DCNConect
+cd ~/DCNConect
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+5. Inicia DCNConect
+
+Con el entorno virtual todavía activo, ejecuta:
+
+python dcnconect.py
+
+La próxima vez que abras una terminal, inicia la aplicación así:
+
+cd ~/DCNConect
+source .venv/bin/activate
+python dcnconect.py
+
+Notas
+
+• Si uname -m no muestra aarch64, tu sistema no es ARM64 y este paquete no es el adecuado.
+• El adaptador serial debe estar conectado y disponible para tu usuario.
+• Para salir del entorno virtual, ejecuta: deactivate
+• El paquete ejecutable DCNConect-Linux-ARM64.tar.gz es otra opción. Ese paquete no necesita instalar las dependencias de Python indicadas aquí; descárgalo desde la tarjeta Raspberry Pi y sigue las instrucciones de la propia página.
