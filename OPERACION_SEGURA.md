@@ -13,6 +13,20 @@ Solo el cuarto estado puede mostrarse como **PROGRAMA VERIFICADO**. Abrir el pue
 
 La aplicación no controla movimiento, homing, spindle, offsets, cambio de herramienta, refrigerante, ciclo ni ejecución de la máquina.
 
+## Comandos del control · ENTER NEXT COMMAND
+
+La siguiente lista es solo una referencia para comandos escritos directamente en el control Fadal; DCNConect no los introduce en el control.
+
+- `TA,1`: recibir en memoria CNC un programa enviado desde la PC. El perfil TA de la app usa 7E1 y XON/XOFF.
+- `PU,2`: enviar el programa activo del CNC a la PC. DCNConect no implementa recepción serie; usa el procedimiento/herramienta de recepción aprobados y después importa el archivo en **Verificación**.
+- `DNC`: flujo directo desde la PC sin almacenamiento persistente completo. DCNConect no inicia el ciclo ni certifica que el programa se haya almacenado.
+- `DNCX`: comando documentado para alta velocidad/flujo continuo en controles Fadal 88HS y posteriores, según el modelo. El perfil DNCX/XMODEM de DCNConect está deshabilitado y no implementa paquetes, ACK/NAK ni reintentos.
+- `MU`: consultar memoria libre y programas cargados; `PR`: listar programas almacenados.
+- `PA,#`: seleccionar el programa activo, por ejemplo `PA,1001`. Verifica el número antes de cambiarlo.
+- `SETP`: modificar y guardar parámetros permanentes, incluido BAUD RATE. Confirma el valor objetivo en el manual exacto del control antes de guardar.
+
+No interpretes esta referencia como autorización para transmitir o ejecutar un programa. Los comandos, modelos compatibles y parámetros deben confirmarse con la documentación del control y el procedimiento del taller.
+
 ## Diseño de uso
 
 La interfaz tiene cinco pasos y un único botón de continuación destacado. El botón que parpadea en azul/cian es el siguiente paso válido:

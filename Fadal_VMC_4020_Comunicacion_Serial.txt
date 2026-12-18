@@ -83,12 +83,18 @@ Ejecutar desde la pantalla "ENTER NEXT COMMAND":
 - TA,1 : Recibir programa desde la PC hacia la memoria interna del CNC.
          (Iniciar envio en PC en modo Wait for XON, luego escribir TA,1).
 - PU,2 : Enviar el programa activo desde la memoria del CNC hacia la PC.
-         (Poner PC en modo Recibir, activar programa con PA,# y escribir PU,2).
+         (Preparar software externo de recepcion, activar el programa con PA,#
+          si corresponde, y escribir PU,2. DCNConect no recibe por RS-232;
+          importa luego el archivo obtenido para la verificacion).
 - DNC  : Ejecutar programa largo directo desde la PC sin guardarlo en memoria.
-- DNCX : Igual que DNC pero en alta velocidad con flujo continuo (88HS / MP).
+- DNCX : Referencia para alta velocidad con flujo continuo en 88HS / posteriores.
+         El perfil DNCX/XMODEM de DCNConect esta deshabilitado y no implementado.
 - MU   : Memory Utilization (ver memoria libre y lista de programas cargados).
 - PR   : Listar programas almacenados en memoria.
 - PA,# : Activar un programa especifico (ej. PA,1001).
+
+ADVERTENCIA: SETP modifica y guarda parametros permanentes, incluido BAUD RATE;
+verificar el valor objetivo en el manual exacto del control antes de guardar.
 
 
 7. REGLAS DEL ARCHIVO NC (CODIGO G) PARA QUE FADAL LO ACEPTE

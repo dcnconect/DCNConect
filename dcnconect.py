@@ -84,6 +84,31 @@ SERIAL_PROFILES = {
         "note": "8N1 · XMODEM; requiere implementación de paquetes y ACK/NAK",
     },
 }
+FADAL_COMMAND_HELP = (
+    (
+        "TRANSFERIR PROGRAMAS · ENTER NEXT COMMAND",
+        (
+            ("TA,1", "Recibe el programa enviado desde la PC y lo guarda en la memoria del CNC. Prepara el envío TA en DCNConect y sigue el procedimiento del control."),
+            ("PU,2", "Envía a la PC el programa activo del CNC. Esta versión de DCNConect no recibe por RS-232: captura el archivo con el procedimiento aprobado y luego impórtalo en Verificación."),
+            ("DNC", "Permite ejecutar un programa largo directamente desde la PC, sin almacenarlo completo en memoria. DCNConect transmite; no inicia el ciclo de la máquina."),
+            ("DNCX", "Comando de alta velocidad y flujo continuo para Fadal 88HS y posteriores, de acuerdo con la configuración del control."),
+        ),
+    ),
+    (
+        "MEMORIA Y PROGRAMAS · ENTER NEXT COMMAND",
+        (
+            ("MU", "Muestra memoria disponible y programas cargados."),
+            ("PR", "Lista los programas almacenados en memoria."),
+            ("PA,#", "Activa un programa concreto. Ejemplo: PA,1001. Confirma el número antes de cambiar el programa activo."),
+        ),
+    ),
+    (
+        "PARÁMETROS DEL CONTROL",
+        (
+            ("SETP", "Permite cambiar y guardar parámetros permanentes, incluido BAUD RATE. Verifica el valor requerido por el procedimiento del taller antes de guardar."),
+        ),
+    ),
+)
 PAUSE = 0.035
 XON = 0x11
 XOFF = 0x13
@@ -383,26 +408,148 @@ class App:
         tk.Label(banner, text="FADAL VMC 4020 · CNC 88HS\nCOMUNICACIÓN SERIAL GUIADA", font=("Segoe UI", 22, "bold"), fg="#e0f2fe", bg="#0f2740", padx=22, pady=12).place(relx=0.03, rely=0.18, anchor="nw")
 
     def show_tips(self):
-        messagebox.showinfo(
-            "TIPS / AYUDA",
-            "ANTES DE TRANSMITIR\n\n"
-            "• Esta versión trabaja únicamente con hardware real.\n"
-            "• Verifica que el adaptador USB-RS232 tenga alimentación y observa sus LEDs TX/RX.\n"
-            "• PROBAR COMUNICACIÓN envía solo XON/DC1; no inicia movimiento ni ciclo.\n"
-            "• Un puerto detectado no confirma la identidad del control: la prueba solo comprueba actividad del canal serial.\n"
-            "• El programa debe iniciar y terminar con %.\n"
-            "• Confirma el nombre, tamaño y SHA-256 en Revisión.\n"
-            "• TA utiliza 7E1 y XON/XOFF activado.\n\n"
-            "ARCHIVOS GRANDES\n\n"
-            "• Empieza con 35 ms por bloque; si hay BUFFER OVERFLOW sube el retardo.\n"
-            "• Si el tamaño supera la memoria del CNC, usa DNC solo con el procedimiento aprobado.\n"
-            "• XOFF pausa el envío y XON lo reanuda; nunca desconectes el cable durante una pausa.\n\n"
-            "SI APARECE UN FALLO\n\n"
-            "• No ejecutes el ciclo en la Fadal.\n"
-            "• Pulsa DETENER si hay un transporte activo.\n"
-            "• Regresa al paso anterior y corrige el dato.\n"
-            "• La recepción solo se declara tras comparar la lectura posterior."
+        """Abre una ayuda desplazable con comandos del control y límites de la app."""
+        window = tk.Toplevel(self.root)
+        window.title("Tips y ayuda · Fadal CNC")
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        width = min(900, max(520, screen_width - 64))
+        height = min(760, max(430, screen_height - 96))
+        x = max(0, (screen_width - width) // 2)
+        y = max(0, (screen_height - height) // 2)
+        window.geometry(f"{width}x{height}+{x}+{y}")
+        window.minsize(min(680, width), min(560, height))
+        window.configure(bg=BG)
+        window.transient(self.root)
+        window.bind("<Escape>", lambda _event: window.destroy())
+
+        header = tk.Frame(window, bg=PANEL, padx=22, pady=16)
+        header.pack(fill="x")
+        tk.Label(
+            header,
+            text="Tips y ayuda",
+            font=("Segoe UI", 22, "bold"),
+            fg=CYAN,
+            bg=PANEL,
+        ).pack(anchor="w")
+        tk.Label(
+            header,
+            text="Referencia para ENTER NEXT COMMAND y uso de DCNConect.",
+            font=("Segoe UI", 13),
+            fg=MUTED,
+            bg=PANEL,
+        ).pack(anchor="w", pady=(3, 0))
+
+        content = tk.Frame(window, bg=BG, padx=16, pady=14)
+        content.pack(fill="both", expand=True)
+        view = ScrolledText(
+            content,
+            bg=PANEL,
+            fg=TEXT,
+            insertbackground=TEXT,
+            font=("Segoe UI", 13),
+            wrap="word",
+            relief="flat",
+            borderwidth=0,
+            padx=18,
+            pady=16,
+            spacing1=2,
         )
+        view.pack(fill="both", expand=True)
+        view.tag_configure("intro", foreground=MUTED, font=("Segoe UI", 13), spacing3=12)
+        view.tag_configure("section", foreground=CYAN, font=("Segoe UI", 15, "bold"), spacing1=12, spacing3=7)
+        view.tag_configure("command", foreground="#67e8f9", font=("Consolas", 13, "bold"), lmargin1=12, lmargin2=12)
+        view.tag_configure("description", foreground=TEXT, font=("Segoe UI", 12), lmargin1=12, lmargin2=12, spacing3=9)
+        view.tag_configure("warning", foreground="#fde68a", background="#3d2b11", font=("Segoe UI", 12, "bold"), lmargin1=10, lmargin2=10, spacing1=5, spacing3=10)
+
+        view.insert(
+            "end",
+            "Los comandos de esta guía se escriben en el control Fadal. DCNConect no introduce comandos en ENTER NEXT COMMAND ni controla el movimiento o el ciclo de la máquina.\n\n",
+            "intro",
+        )
+        for section, commands in FADAL_COMMAND_HELP:
+            view.insert("end", section + "\n", "section")
+            for command, description in commands:
+                view.insert("end", command + "\n", "command")
+                view.insert("end", description + "\n", "description")
+
+        view.insert("end", "LÍMITES Y SEGURIDAD DE LA APLICACIÓN\n", "section")
+        view.insert(
+            "end",
+            "DNCX está documentado como comando del control, pero el perfil DNCX/XMODEM de esta versión de DCNConect está deshabilitado. La aplicación no implementa el envío de paquetes XMODEM, ACK/NAK ni reintentos. No selecciones DNCX en la app.\n\n",
+            "warning",
+        )
+        view.insert(
+            "end",
+            "TA trabaja con 7E1 y XON/XOFF. El perfil DNC/PU de la app ofrece envío por flujo no persistente; no integra un receptor serial PU. Si obtienes una lectura con una herramienta externa, impórtala en Verificación. Completar un envío no demuestra que el programa haya quedado almacenado. SETP guarda parámetros permanentes; confirma los valores con el manual del control y el procedimiento del taller.\n\n",
+            "description",
+        )
+
+        for section, tips in (
+            (
+                "ANTES DE TRANSMITIR",
+                (
+                    "Esta versión trabaja únicamente con hardware real.",
+                    "Verifica la alimentación del adaptador USB-RS232 y observa sus indicadores TX/RX.",
+                    "PROBAR COMUNICACIÓN envía solo XON/DC1; no inicia movimiento ni ciclo.",
+                    "Un puerto detectado no confirma la identidad del control.",
+                    "El programa debe iniciar y terminar con %. Revisa nombre, tamaño y SHA-256.",
+                ),
+            ),
+            (
+                "ARCHIVOS GRANDES Y PAUSAS",
+                (
+                    "Empieza con 35 ms por bloque; si aparece BUFFER OVERFLOW, aumenta el retardo.",
+                    "Usa DNC solo con el procedimiento aprobado para el control concreto.",
+                    "XOFF pausa y XON reanuda el flujo. No desconectes el cable durante una pausa.",
+                ),
+            ),
+            (
+                "SI APARECE UN FALLO",
+                (
+                    "No ejecutes el ciclo en la Fadal.",
+                    "Pulsa DETENER si hay un transporte activo; los bytes ya enviados no se pueden retirar.",
+                    "Corrige el problema y reinicia el procedimiento desde el principio; no reanudes desde la mitad.",
+                    "La recepción solo se declara verificada tras comparar una lectura posterior.",
+                ),
+            ),
+        ):
+            view.insert("end", section + "\n", "section")
+            for tip in tips:
+                view.insert("end", "• " + tip + "\n", "description")
+
+        view.configure(state="disabled")
+        footer = tk.Frame(window, bg=BG, padx=16, pady=(0, 14))
+        footer.pack(fill="x")
+        tk.Button(
+            footer,
+            text="MANUAL RS-232",
+            command=self.show_connection_manual,
+            bg="#0e7490",
+            fg=TEXT,
+            activebackground="#0891b2",
+            activeforeground=TEXT,
+            font=("Segoe UI", 12, "bold"),
+            bd=0,
+            padx=16,
+            pady=9,
+            cursor="hand2",
+        ).pack(side="left")
+        tk.Button(
+            footer,
+            text="CERRAR",
+            command=window.destroy,
+            bg="#334155",
+            fg=TEXT,
+            activebackground="#475569",
+            activeforeground=TEXT,
+            font=("Segoe UI", 12, "bold"),
+            bd=0,
+            padx=20,
+            pady=9,
+            cursor="hand2",
+        ).pack(side="right")
+        window.focus_set()
 
     def toggle_fullscreen(self, _event=None):
         current = str(self.root.attributes("-fullscreen")).lower() in ("1", "true", "yes")

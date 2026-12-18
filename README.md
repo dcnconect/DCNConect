@@ -19,9 +19,26 @@ Estas medidas hacen más controlado el manejo del archivo dentro de la aplicaci�
 
 ## Perfiles seriales
 
-El perfil TA implementa 7E1 y control XON/XOFF explícito. La velocidad se selecciona dentro de la tabla documentada de códigos `CD,#`. DNC/PU se muestra como transporte no persistente y no declara que el programa esté almacenado. DNCX/XMODEM permanece deshabilitado mientras no se implemente y valide ese protocolo específico.
+El perfil TA implementa 7E1 y control XON/XOFF explícito. La velocidad se selecciona dentro de la tabla documentada de códigos `CD,#`. La app ofrece envío DNC por flujo no persistente, pero no integra receptor serie PU; una lectura externa se importa después para comparar. DNCX/XMODEM permanece deshabilitado mientras no se implemente y valide ese protocolo específico.
 
 La aplicación guía al operador por cinco pasos: confirmar el procedimiento, seleccionar el archivo, revisar identidad y formato, preparar el transporte y comparar una lectura posterior. Solo la coincidencia de esa lectura puede mostrar **PROGRAMA VERIFICADO**.
+
+## Comandos del control · ENTER NEXT COMMAND
+
+Estos comandos se escriben en el control Fadal; DCNConect no los envía ni inicia el ciclo de la máquina.
+
+| Comando | Referencia |
+| --- | --- |
+| `TA,1` | Recibir en la memoria del CNC un programa enviado desde la PC. |
+| `PU,2` | Enviar a la PC el programa activo. Esta versión no recibe por RS-232: usa el procedimiento/software de recepción aprobado y luego importa el archivo en **Verificación**. |
+| `DNC` | Ejecutar un programa largo por flujo directo desde la PC, sin almacenarlo completo en memoria. La app no inicia el ciclo y el flujo no es persistente. |
+| `DNCX` | Referencia del control para alta velocidad/flujo continuo en Fadal 88HS y posteriores, según el control. El perfil DNCX/XMODEM de DCNConect sigue deshabilitado y no debe usarse desde la app. |
+| `MU` | Mostrar memoria disponible y programas cargados. |
+| `PR` | Listar programas almacenados. |
+| `PA,#` | Activar un programa concreto, por ejemplo `PA,1001`; confirmar el número antes de cambiar el programa activo. |
+| `SETP` | Cambiar y guardar parámetros permanentes, incluido BAUD RATE. Verificar los valores con el manual del control antes de guardar. |
+
+La lista es una referencia, no sustituye el manual específico de la revisión del control ni el procedimiento del taller. Para el proceso seguro de transmisión y comparación posterior, consulta [`OPERACION_SEGURA.md`](OPERACION_SEGURA.md).
 
 ## Instalación desde el código fuente
 
