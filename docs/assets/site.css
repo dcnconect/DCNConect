@@ -65,11 +65,15 @@ h2 { margin-bottom: 0; color: var(--navy); font-size: clamp(27px, 3.4vw, 36px); 
 .button { min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 11px; padding: 12px 18px; border: 2px solid transparent; border-radius: 11px; font-size: 16px; font-weight: 750; line-height: 1.35; text-align: center; text-decoration: none; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .button--primary { margin-top: auto; color: #fff; background: var(--blue); box-shadow: 0 4px 10px rgb(24 89 168 / 18%); }
 .button--primary:hover { color: #fff; background: var(--blue-dark); box-shadow: 0 7px 15px rgb(24 89 168 / 22%); transform: translateY(-1px); }
+.button--desktop { width: 100%; min-height: 40px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--blue); border-radius: 9px; color: #fff; background: var(--blue); font-size: 14px; font-weight: 700; box-shadow: 0 3px 8px rgb(24 89 168 / 14%); }
+.button--desktop:hover { color: #fff; border-color: var(--blue-dark); background: var(--blue-dark); box-shadow: 0 5px 12px rgb(24 89 168 / 20%); transform: translateY(-1px); }
+.download-card__desktop-note { margin: 7px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.arm-note .download-card__desktop-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .button--secondary { flex: 0 0 auto; color: var(--navy); border-color: #b9c8d6; background: #fff; }
 .button--secondary:hover { color: var(--blue-dark); border-color: var(--blue); background: #f4f8fc; }
 .arm-note { display: flex; align-items: center; justify-content: space-between; gap: 26px; margin-top: 20px; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); }
 .arm-note__content { display: flex; flex: 1; align-items: center; gap: 18px; min-width: 0; }
-.arm-note__actions { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 7px; }
+.arm-note__actions { display: flex; width: min(100%, 390px); flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 7px; }
 .arm-note__resources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
 .arm-note__logo { display: block; width: 68px; height: 68px; flex: 0 0 auto; object-fit: contain; }
 .arm-note .eyebrow { margin-bottom: 6px; font-size: 12px; }
