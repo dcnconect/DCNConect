@@ -5,6 +5,8 @@ Herramienta multiplataforma para preparar y transportar programas CNC por RS-232
 
 > **Hardware real.** DCNConect no tiene modo simulación y no controla ejes, homing, spindle, offsets, herramientas, refrigerante, ciclo ni ejecución. El envío de bytes no prueba que el control haya almacenado el programa. Lee [`OPERACION_SEGURA.md`](OPERACION_SEGURA.md) antes de conectar hardware.
 
+> **Aplicación separada:** el Desktop Kit de [`desktop/`](desktop/) es otra app independiente, con interfaz y flujo de transmisión diferentes. Las afirmaciones siguientes sobre streaming, copia temporal, cinco pasos y comparación posterior corresponden a esta app principal y **no** describen el Desktop Kit. Desktop prepara el archivo en memoria, lo limita a 16 MiB/250 000 líneas, transmite una línea por vez mediante su flujo TA y no compara una lectura posterior ni puede mostrar `PROGRAMA VERIFICADO`. Muestra el SHA-256 del archivo y el de los bytes normalizados que entrega localmente al puerto; ninguno confirma que la CNC los almacenó o ejecutó.
+
 ## Mejoras para archivos extensos
 
 - La transmisión procesa el programa por líneas; no carga el archivo completo en memoria.

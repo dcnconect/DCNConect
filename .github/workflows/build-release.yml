@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing version tag to rebuild and update, for example v1.0.1"
+        description: "Existing version tag to rebuild and update, for example v1.0.3"
         required: false
         type: string
   push:
@@ -112,12 +112,140 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  desktop-tests:
+    name: Desktop app regression tests
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.release_tag || github.ref }}
+      - name: Set up pinned CPython
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.3"
+      - name: Install test requirements
+        run: python -m pip install -r desktop/requirements.txt
+      - name: Run Desktop safety regressions
+        run: python -m unittest discover -s tests/desktop -v
+
+  desktop-build:
+    name: Desktop ${{ matrix.target }}
+    needs: desktop-tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Windows x64
+            family: windows
+            runner: windows-latest
+            binary: DCNConect-Desktop-Windows-x64.exe
+            archive: DCNConect-Desktop-Windows-x64.zip
+          - target: Linux x86_64
+            family: linux
+            runner: ubuntu-22.04
+            binary: DCNConect-Desktop-Linux-x86_64
+            archive: DCNConect-Desktop-Linux-x86_64.tar.gz
+          - target: Linux ARM64
+            family: linux
+            runner: ubuntu-22.04-arm
+            binary: DCNConect-Desktop-Linux-ARM64
+            archive: DCNConect-Desktop-Linux-ARM64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.release_tag || github.ref }}
+      - name: Set up pinned CPython on Windows
+        if: matrix.family == 'windows'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.3"
+      - name: Install matching Linux Tkinter and venv support
+        if: matrix.family == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-venv xvfb
+          python3 -m venv .venv
+      - name: Install app and frozen-build requirements (Windows)
+        if: matrix.family == 'windows'
+        run: python -m pip install -r desktop/requirements.txt pyinstaller==6.14.2 pyinstaller-hooks-contrib==2026.11
+      - name: Install app and frozen-build requirements (Linux)
+        if: matrix.family == 'linux'
+        run: .venv/bin/python -m pip install -r desktop/requirements.txt pyinstaller==6.14.2 pyinstaller-hooks-contrib==2026.11
+      - name: Verify Tkinter and serial imports (Windows)
+        if: matrix.family == 'windows'
+        run: python -c "import tkinter, serial; print('Tkinter and pyserial available')"
+      - name: Verify Tkinter and serial imports (Linux)
+        if: matrix.family == 'linux'
+        run: .venv/bin/python -c "import tkinter, serial; print('Tkinter and pyserial available')"
+      - name: Build and smoke-test Windows executable
+        if: matrix.family == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\desktop | Out-Null
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name DCNConect-Desktop-Windows-x64 --distpath dist\desktop --workpath "$env:RUNNER_TEMP\desktop-work" --specpath "$env:RUNNER_TEMP\desktop-spec" desktop\dcnconect_desktop.py
+          .\dist\desktop\DCNConect-Desktop-Windows-x64.exe --self-test
+          $stage = "dist\desktop-package"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "dist\desktop\DCNConect-Desktop-Windows-x64.exe" $stage
+          Copy-Item "desktop\README.md" "$stage\README-desktop.md"
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\DCNConect-Desktop-Windows-x64.zip" -CompressionLevel Optimal
+      - name: Build and smoke-test Linux executable
+        if: matrix.family == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/desktop dist/desktop-package
+          .venv/bin/python -m PyInstaller --noconfirm --clean --onedir --name "${{ matrix.binary }}" --distpath dist/desktop --workpath "$RUNNER_TEMP/desktop-work" --specpath "$RUNNER_TEMP/desktop-spec" desktop/dcnconect_desktop.py
+          bundle_dir="dist/desktop/${{ matrix.binary }}"
+          binary_path="$bundle_dir/${{ matrix.binary }}"
+          "$binary_path" --self-test
+          xvfb-run -a "$binary_path" --self-test-gui
+          versions_file="$RUNNER_TEMP/desktop-glibc-versions.txt"
+          deps_file="$RUNNER_TEMP/desktop-dependencies.txt"
+          : > "$versions_file"
+          : > "$deps_file"
+          while IFS= read -r -d '' candidate; do
+            if readelf -h "$candidate" >/dev/null 2>&1; then
+              readelf --version-info "$candidate" 2>/dev/null \
+                | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' >> "$versions_file" || true
+              ldd "$candidate" >> "$deps_file" 2>&1 || true
+            fi
+          done < <(find "$bundle_dir" -type f -print0)
+          max_glibc="$(sort -V "$versions_file" | tail -n1 | sed 's/^GLIBC_//')"
+          test -n "$max_glibc"
+          python3 - "$max_glibc" <<'PY'
+          import sys
+          actual = tuple(int(part) for part in sys.argv[1].split('.'))
+          if actual > (2, 35):
+              raise SystemExit(f"glibc requerido {sys.argv[1]} supera el baseline máximo 2.35")
+          print(f"Máximo símbolo glibc: {sys.argv[1]} (baseline 2.35 OK)")
+          PY
+          if grep -q 'not found' "$deps_file"; then
+            cat "$deps_file"
+            exit 1
+          fi
+          cp -a "$bundle_dir/." dist/desktop-package/
+          cp desktop/README.md dist/desktop-package/README-desktop.md
+          tar -czf "dist/${{ matrix.archive }}" -C dist/desktop-package .
+      - name: Upload Desktop package
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.target }}
+          path: dist/${{ matrix.archive }}
+          if-no-files-found: error
+          compression-level: 0
+
   checksums-and-release:
     name: Checksums and optional GitHub Release
     needs:
       - windows-x64
       - linux-x86_64
       - linux-arm64
+      - desktop-tests
+      - desktop-build
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -136,11 +264,17 @@ jobs:
           test -f DCNConect-Linux-x86_64.tar.gz
           test -f DCNConect-Linux-ARM64.tar.gz
           test -f DCNConect-Linux-ARM64-Source.zip
+          test -f DCNConect-Desktop-Windows-x64.zip
+          test -f DCNConect-Desktop-Linux-x86_64.tar.gz
+          test -f DCNConect-Desktop-Linux-ARM64.tar.gz
           sha256sum \
             DCNConect-Windows-x64.zip \
             DCNConect-Linux-x86_64.tar.gz \
             DCNConect-Linux-ARM64.tar.gz \
             DCNConect-Linux-ARM64-Source.zip \
+            DCNConect-Desktop-Windows-x64.zip \
+            DCNConect-Desktop-Linux-x86_64.tar.gz \
+            DCNConect-Desktop-Linux-ARM64.tar.gz \
             > DCNConect-SHA256SUMS.txt
           cat DCNConect-SHA256SUMS.txt
       - name: Upload checksums and release assets
@@ -158,6 +292,9 @@ jobs:
             dist/DCNConect-Linux-x86_64.tar.gz
             dist/DCNConect-Linux-ARM64.tar.gz
             dist/DCNConect-Linux-ARM64-Source.zip
+            dist/DCNConect-Desktop-Windows-x64.zip
+            dist/DCNConect-Desktop-Linux-x86_64.tar.gz
+            dist/DCNConect-Desktop-Linux-ARM64.tar.gz
             dist/DCNConect-SHA256SUMS.txt
       - name: Update selected existing release
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != ''
@@ -175,5 +312,8 @@ jobs:
             dist/DCNConect-Linux-x86_64.tar.gz \
             dist/DCNConect-Linux-ARM64.tar.gz \
             dist/DCNConect-Linux-ARM64-Source.zip \
+            dist/DCNConect-Desktop-Windows-x64.zip \
+            dist/DCNConect-Desktop-Linux-x86_64.tar.gz \
+            dist/DCNConect-Desktop-Linux-ARM64.tar.gz \
             dist/DCNConect-SHA256SUMS.txt \
             --repo "$GH_REPO" --clobber
